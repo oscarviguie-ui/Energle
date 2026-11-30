@@ -27,8 +27,22 @@ jobs:
             fi
           done
           ls -la img/listed
-          echo "--- Listdle game page:"; curl -s -o /dev/null -w "%{http_code} %{url_effective}\n" -L "https://listdle.com/games/play-energle/"
-          curl -sL "https://listdle.com/games/play-energle/" | grep -oiE 'rated[^<]{0,40}' | head -3 || true
+          # icons declared in a page's <head> (sites without the usual file names)
+          for pair in dlehunt:dlehunt.com nestdle:www.nestdle.com; do
+            id=${pair%%:*}; host=${pair#*:}
+            [ -n "$(ls img/listed/$id.* 2>/dev/null)" ] && continue
+            href=$(curl -sL --max-time 20 -A "Mozilla/5.0 Energle" "https://$host/" | grep -oiE '<link[^>]+rel="[^"]*icon[^"]*"[^>]*>' | grep -oiE 'href="[^"]+"' | head -1 | cut -d'"' -f2)
+            echo "$id head icon: $href"
+            [ -z "$href" ] && continue
+            case "$href" in http*) url="$href";; //*) url="https:$href";; /*) url="https://$host$href";; *) url="https://$host/$href";; esac
+            ext=$(echo "${href%%\?*}" | grep -oE '\.(png|svg|ico|jpg|webp)$' | tr -d . ); ext=${ext:-png}
+            curl -sfL --max-time 20 "$url" -o "img/listed/$id.$ext" || true
+            if ok "img/listed/$id.$ext"; then echo "$id <- $url"; else rm -f "img/listed/$id.$ext"; fi
+          done
+          ls -la img/listed
+          echo "--- Listdle links to Energle:"
+          curl -sL --max-time 20 -A "Mozilla/5.0 Energle" "https://listdle.com/" | grep -oiE 'href="[^"]*energle[^"]*"' | sort -u | head -5
+          curl -sL --max-time 20 -A "Mozilla/5.0 Energle" "https://listdle.com/category/geography/" | grep -oiE 'href="[^"]*energle[^"]*"' | sort -u | head -5
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"
