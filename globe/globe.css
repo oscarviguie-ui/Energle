@@ -1538,3 +1538,12 @@ footer .ft-dir:hover { border-color: #b8c0d0; box-shadow: 0 1px 4px rgba(17,24,3
 .ft-ico { width: 22px; height: 22px; border-radius: 6px; }
 .ft-rate { font-size: .74rem; }
 @media (max-width: 600px) { .ft-badge img { width: 133px; height: 32px; } footer .ft-dir { height: 32px; font-size: .74rem; } .ft-ico { width: 18px; height: 18px; } }
+
+/* header medals: trimmed at the top only. The emoji's round bottom reaches below a 1-line box, so the line is a little
+   taller (its bottom half-leading holds the curve) and the clip keeps only the ribbon's top off */
+@media (max-width: 600px) {
+  body.gl-page .podium-slot:first-child .podium-medal { line-height: 1.22; }
+}
+@media (min-width: 1240px) {
+  body.ex-hdr .hd-grid .podium-medal { line-height: 1.22; }
+}
