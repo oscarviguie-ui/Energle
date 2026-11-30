@@ -1068,10 +1068,10 @@ if (globeOn()) document.addEventListener('DOMContentLoaded', () => {
 const SHOP_ROUND1_UPDATE = ['23 Nov', 'Clue Shop from round 1',
   'The Clue Shop now opens before your first guess: trade a guess for a clue card whenever you like, even to start. Your last guess can never be spent, so you always get a final try.'];
 const FE_UPDATE = ['26 Nov', 'A new layer: final energy',
-  'Until now Energle showed electricity, about a fifth of the energy the world uses. Now it shows all of it. '
-  + 'Final energy follows every fuel to the people using it, from oil in cars and gas in boilers to wood in stoves and power at the socket, and shows what it is for: industry, transport, homes, services, raw materials. '
-  + 'Electricity becomes one source among six, so you can see how electrified a country really is, who still cooks with wood, and where pipes heat whole cities. '
-  + 'Every card now also shows the year of its data: a red year with a ! is not the year of the electricity data.'];
+  'Energle showed electricity: about a fifth of the energy the world uses. Now it shows all of it, every fuel followed to where it is used '
+  + 'and what for: industry, transport, homes, services, raw materials. Electricity becomes one source among six, so you see how electrified '
+  + 'a country really is, who still cooks with wood, where pipes heat whole cities. Every card now also gives the year of its data; a red year with a ! '
+  + 'is not the electricity data’s.']
 const EXPLORE_UPDATE = ['13 Nov', 'Explore: the world on a map',
   'Practice is now Explore. Click any country for its full profile and clue cards. Add up a continent, a bloc like the EU or OPEC, or a trait like Green leaders, clue cards included. Click a source under the charts to colour the map by it. And practise on any group. In the daily, the Map button opens a globe to pick your guesses on.'];
 let NX_SVG = null;
@@ -1196,10 +1196,12 @@ function showNoticeWide() {
   // the featured update: the Clue Shop (its own picture) or Explore (the map demo)
   const cell = c => '<span class="battery-cell ' + c + '"></span>';
   const feature = feNews
-    ? '<div class="nx-demo fe-demo" id="fe-demo"><div class="nx-stage fe-stage"><div class="fe-vis" id="fe-vis" aria-hidden="true"></div>'
-      + '<button type="button" class="nx-arr nx-prev" aria-label="Previous"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>'
-      + '<button type="button" class="nx-arr nx-next" aria-label="Next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>'
-      + '<div class="fe-foot"><p class="fe-cap" id="fe-cap" aria-live="polite"></p><div class="fe-dots" id="fe-dots" role="tablist" aria-label="Demo steps"></div></div></div>'
+    ? '<div class="fe-demo" id="fe-demo">'
+      + '<div class="fe-bar"><span class="fe-step" id="fe-step"></span><div class="fe-dots" id="fe-dots" role="tablist" aria-label="Demo steps"></div>'
+      + '<button type="button" class="fe-arr nx-prev" aria-label="Previous"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>'
+      + '<button type="button" class="fe-arr nx-next" aria-label="Next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>'
+      + '<div class="fe-vis" id="fe-vis" aria-hidden="true"></div>'
+      + '<p class="fe-cap" id="fe-cap" aria-live="polite"></p></div>'
     : shopNews
     ? '<div class="nx-shop" aria-hidden="true">' + SHOP_ICON.replace('class="shop-ico"', 'class="nx-shop-sign" style="--awn:#f5c842;color:#1a1a1a"')
       + '<span class="nx-shop-bat"><span class="battery si-bat"><span class="battery-body">' + cell('si-card') + cell('is-on is-high') + cell('is-on is-high') + cell('is-on is-high') + cell('is-on is-high') + cell('is-on is-high') + '</span><span class="battery-cap"></span></span><em>a card before your first guess</em></span>'
@@ -3186,19 +3188,19 @@ function feDemoStart(root, mapSvg) {
     + '<div class="fe-gkey">' + UC_SRC_ORDER.map(j => '<span><i style="background:' + UC_SOURCES[j].c + '"></i>' + UC_SOURCES[j].k + '</span>').join('') + '</div></div>';
   const af = grp.find(g => g.name === 'Africa'), eu = grp.find(g => g.name === 'Europe');
   const steps = [
-    { cap: 'All of it, not just electricity: the world’s final energy, from what it uses to what it is for. Electricity is ' + pct(wSh[3]) + ' of it.',
+    { t: 'The world’s flow', cap: 'All of it, not just electricity: the world’s final energy, from what it uses to what it is for. Electricity is ' + pct(wSh[3]) + ' of it.',
       draw: (w, h) => ucFlowSVG(W, w, h) },
-    iSh && { cap: 'Every country against the world. Iceland runs ' + pct(iSh[3]) + ' on electricity, and ' + pct(iSh[5]) + ' of its energy is geothermal heat piped into buildings.',
+    iSh && { t: 'A country vs the world', cap: 'Every country against the world. Iceland runs ' + pct(iSh[3]) + ' on electricity, and ' + pct(iSh[5]) + ' of its energy is geothermal heat piped into buildings.',
       draw: () => '<div class="fe-tiles">' + UC_SRC_ORDER.map(j => tile(UC_SOURCES[j], iSh[j], wSh[j])).join('') + '</div>' },
-    ch && { cap: 'Every year since 2000. In China, electricity overtook coal' + (cross ? ' in ' + cross : '') + ': ' + pct(share({ years: ch.years, latestYear: 2000 })[3]) + ' of final energy in 2000, ' + pct(share(ch)[3]) + ' in ' + ch.latestYear + '.',
+    ch && { t: 'Over time', cap: 'Every year since 2000. In China, electricity overtook coal' + (cross ? ' in ' + cross : '') + ': ' + pct(share({ years: ch.years, latestYear: 2000 })[3]) + ' of final energy in 2000, ' + pct(share(ch)[3]) + ' in ' + ch.latestYear + '.',
       draw: (w, h) => chinaSVG(w, h) },
-    mapSvg && { cap: 'In Explore, a click on any tile colours the map. Here: electricity’s share of each country’s final energy.',
+    mapSvg && { t: 'On the map · Explore', cap: 'In Explore, a click on any tile colours the map. Here: electricity’s share of each country’s final energy.',
       draw: () => mapSvg, after: box => {
         const m = new Map(Object.values(by).filter(v => v.iso3 && !v.onlyElectricity).map(v => [v.iso3, share(v)[3]])), mx = Math.max(...m.values());
         const paint = () => box.querySelectorAll('path[data-i]').forEach(p => { const v = m.get(p.dataset.i); if (v != null) p.style.fill = nxMix(UC_SOURCES[3].c, Math.min(1, v / mx)); });
         if (REDUCED_MOTION) paint(); else requestAnimationFrame(() => requestAnimationFrame(paint));   // the colours wash in (CSS transition)
       } },
-    grp.length > 1 && { cap: 'Add up any region, bloc or trait. Biomass is ' + (af ? pct(af.sh[4]) : '') + ' of Africa’s final energy, ' + (eu ? pct(eu.sh[4]) : '') + ' of Europe’s; district heat ' + (eu ? pct(eu.sh[5]) : '') + ' of Europe’s.',
+    grp.length > 1 && { t: 'Groups · Explore', cap: 'Add up any region, bloc or trait. Biomass is ' + (af ? pct(af.sh[4]) : '') + ' of Africa’s final energy, ' + (eu ? pct(eu.sh[4]) : '') + ' of Europe’s; district heat ' + (eu ? pct(eu.sh[5]) : '') + ' of Europe’s.',
       draw: () => grpHTML() },
   ].filter(Boolean);
   let i = 0, timer = null;
@@ -3209,6 +3211,7 @@ function feDemoStart(root, mapSvg) {
     if (!REDUCED_MOTION) { void vis.offsetWidth; vis.classList.add('uc-play'); vis.querySelectorAll('.uc-pc').forEach((el, k) => ucCount(el, 250 + k * 70)); }
     requestAnimationFrame(() => vis.classList.add('is-in'));
     cap.textContent = st.cap;
+    const stl = root.querySelector('#fe-step'); if (stl) stl.innerHTML = '<b>' + (k + 1) + '/' + steps.length + '</b> ' + st.t;
     dots.querySelectorAll('.fe-dot').forEach((d, j) => d.setAttribute('aria-selected', String(j === k)));
   };
   const play = () => { clearInterval(timer); if (!REDUCED_MOTION) timer = setInterval(() => { if (!document.body.contains(root)) return clearInterval(timer); show((i + 1) % steps.length); }, 5200); };
@@ -3298,6 +3301,9 @@ const UC_TGS_H = {};
     const out = _r.apply(this, arguments);
     const card = document.getElementById('use-card'), tgs = card && card.querySelector('.uc-tgs');
     if (tgs) { const k = Math.round(card.clientWidth); UC_TGS_H[k] = Math.max(UC_TGS_H[k] || 0, tgs.offsetHeight); tgs.style.minHeight = UC_TGS_H[k] + 'px'; }
+    // and the whole body (a mode's note line can make one column taller): the flow and the chart stretch to it
+    const body = card && card.querySelector('.uc-body');
+    if (body) { const k = 'b' + Math.round(card.clientWidth); UC_TGS_H[k] = Math.max(UC_TGS_H[k] || 0, body.offsetHeight); body.style.minHeight = UC_TGS_H[k] + 'px'; }
     return out;
   }; }
 
@@ -3509,3 +3515,26 @@ if (window.ENERGLE_TEST) {
   document.addEventListener('click', e => { const lab = e.target.closest && e.target.closest('.ft-lab[data-top]'); if (lab && lab.dataset.top) ftOthersTip(lab, e); });
   document.addEventListener('pointerdown', e => { if (FT_TIP_ON && !(e.target.closest && e.target.closest('.ft-lab[data-top]'))) { FT_TIP_ON = false; hideTooltip(); } }, true);
 }
+
+// ============================================================
+//  FUEL TRADE: THE MIDDLE BAR GETS ITS FLAG (test). The "?" in the middle of the fuel trade flow stands for the
+//  mystery country; once it is known (the puzzle is over, or the country was picked in Explore) the bar shows its flag
+//  and the line under it its name. Groups in Explore keep the "?" (there is no one flag).
+// ============================================================
+function ftHubSolve() {
+  const c = typeof target !== 'undefined' ? target : null;
+  const known = !!(c && c.iso3 && ISO3_TO_ISO2[c.iso3] && (document.body.classList.contains('at-globe') || (typeof gameOver !== 'undefined' && gameOver)));
+  const key = known ? c.iso3 : '';
+  document.querySelectorAll('.ft-hub').forEach(h => {
+    if ((h.dataset.known || '') === key) return;
+    h.dataset.known = key;
+    h.classList.toggle('is-known', known);
+    h.innerHTML = known ? flagImg(c.iso3, 'ft-hub-flag') : '?';
+    const l = h.parentElement && h.parentElement.querySelector('.ft-hubl');
+    if (l) l.textContent = known ? c.name : 'this country';
+  });
+}
+if (window.ENERGLE_TEST) document.addEventListener('DOMContentLoaded', () => {
+  let q = 0;
+  new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; ftHubSolve(); }); }).observe(document.body, { childList: true, subtree: true });
+});

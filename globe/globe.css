@@ -1279,18 +1279,25 @@ body.view-energy .co2-col, body.view-energy .co2-note, body.view-energy .co2-smo
 .cd-bang { margin-left: 1px; letter-spacing: 0; font-weight: 800; color: #9b3b36; }
 .uc-ast { color: #c0392b; font-weight: 700; margin-left: 2px; }
 .uc-eb-d { font-size: .72rem !important; color: #777 !important; }
-/* What's new: the final energy demo (five steps from the data) */
-.fe-demo { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.fe-stage { position: relative; }
-.fe-vis { position: relative; height: 270px; margin: 0 40px; display: flex; align-items: center; justify-content: center; opacity: 0; transform: translateY(4px); transition: opacity .35s ease, transform .35s ease; }
+/* What's new: the final energy demo (five steps from the data). A white panel: a bar (step, dots, arrows), the picture
+   with room around it, and the caption on its own band below; nothing sits on top of anything */
+.fe-demo { display: flex; flex-direction: column; min-width: 0; border-radius: 10px; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px #ecdfc0; }
+.fe-bar { display: flex; align-items: center; gap: 10px; padding: 9px 10px 9px 14px; border-bottom: 1px solid #f1ead8; }
+.fe-step { flex: 1; min-width: 0; font-size: .74rem; font-weight: 600; letter-spacing: .02em; color: #6b5a2e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fe-step b { margin-right: 6px; font-variant-numeric: tabular-nums; color: #b0a58a; font-weight: 700; }
+.fe-arr { flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: #f4efe2; color: #1a1a1a; cursor: pointer; transition: background .15s; }
+.fe-arr svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.fe-arr:hover { background: #ebe3cd; }
+.fe-arr:focus-visible { outline: 2px solid #f5c842; outline-offset: 2px; }
+.fe-vis { position: relative; height: 260px; margin: 16px 18px; display: flex; align-items: center; justify-content: center; opacity: 0; transform: translateY(4px); transition: opacity .35s ease, transform .35s ease; }
 .fe-vis.is-in { opacity: 1; transform: none; }
 .fe-vis > .uf-svg, .fe-vis > .fe-chart { position: absolute; inset: 0; }
 .fe-vis .nx-map { width: 100%; height: 100%; }
 .fe-vis .nx-map path[data-i] { fill: #e8e2d4; stroke: #fff; stroke-width: .4; }
-.fe-foot { display: flex; align-items: flex-start; gap: 14px; }
-.fe-cap { flex: 1; margin: 0; font-size: .84rem; line-height: 1.45; color: #444; min-height: 2.9em; }
-.fe-dots { display: flex; gap: 6px; padding-top: 6px; }
-.fe-dot { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 50%; background: #d6d3c9; cursor: pointer; }
+.fe-cap { margin: 0; padding: 11px 16px 12px; border-top: 1px solid #f1ead8; background: #fcfaf4; font-size: .84rem; line-height: 1.45; color: #444; }
+.fe-dots { display: flex; gap: 6px; margin-right: 4px; }
+.fe-dot { width: 7px; height: 7px; padding: 0; border: 0; border-radius: 50%; background: #d9d3c2; cursor: pointer; }
 .fe-dot[aria-selected="true"] { background: #1a1a1a; }
 .fe-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; }
 .fe-tile { padding: 12px 4px 10px; }
@@ -1304,8 +1311,8 @@ body.view-energy .co2-col, body.view-energy .co2-note, body.view-energy .co2-smo
 .fe-gkey { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-left: calc(4.6rem + 10px); font-size: .72rem; color: #666; }
 .fe-gkey i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
 @media (max-width: 600px) {
-  .fe-vis { height: 250px; margin: 0; }
-  .fe-stage .nx-arr { display: none; }   /* phones swipe, or tap the dots */
+  .fe-vis { height: 240px; margin: 12px 12px; }
+  .fe-bar { padding-left: 12px; }
   .fe-tiles { gap: 6px; }
   .fe-tile { padding: 7px 2px 6px; }
 }
@@ -1369,8 +1376,6 @@ body.at-globe.ex-test #use-card .uc-tile.is-map { border-color: var(--c); box-sh
   #use-card .uc-head { display: flex; }
   #use-card .uc-head .uc-unit { margin-left: auto; grid-column: auto; grid-row: auto; }
 }
-.fe-stage .nx-arr { top: 50%; transform: translateY(-50%); }
-.fe-stage .nx-prev { left: 0; } .fe-stage .nx-next { right: 0; }
 
 /* test: the panel's head in two rows on laptops and tablets. Row 1: flag or icon, name over one line of detail, Practice,
    close. Row 2: the tabs, sharing the panel's full width evenly. A group's rule moves out of the subtitle (its definition
@@ -1484,3 +1489,21 @@ body.ex-test .ft-lab[data-top]:not([data-top=""]) .ft-name { text-decoration: un
 .ft-tt { display: flex; justify-content: space-between; gap: 18px; padding: 1px 0; }
 .ft-tt b { font-variant-numeric: tabular-nums; }
 .ft-tt--more { color: #999; }
+
+/* fuel trade: the middle bar shows the country's flag once it is known (ftHubSolve) */
+.ft-hub.is-known { display: flex; line-height: 0; }
+.ft-hub-flag { width: 30px; height: auto; border-radius: 3px; box-shadow: 0 0 0 1.5px #fff, 0 1px 4px rgba(0,0,0,.35); }
+.ft-hub.is-known + .ft-hubl { color: #1a1a1a; font-weight: 600; }
+@media (max-width: 600px) { .ft-hub-flag { width: 22px; } }
+
+/* final energy gets more room than the electricity charts above it: a taller flow and chart, so the bigger layer
+   reads as the bigger one (wide card / stacked card / phone) */
+#use-card .uc-flow { min-height: 400px; }
+#use-card .uc-chart { min-height: 300px; }
+@container (max-width: 699px) { #use-card .uc-flow { height: 360px; min-height: 0; } #use-card .uc-chart { height: 290px; min-height: 0; } }
+@container (max-width: 559px) { #use-card .uc-flow { height: 330px; } #use-card .uc-chart { height: 260px; } }
+/* wide card: one body height whatever the mode (sources 483-497px, applications up to 491px natural), so a first
+   switch doesn't nudge the page either; the flow and the chart stretch into it */
+@container (min-width: 981px) { #use-card .uc-body { min-height: 510px; } }
+/* the chart's canvas sits over its box (in the flow it fed its own size back: the box grew a few px each redraw) */
+#use-card .uc-chart > canvas { position: absolute; inset: 0; }
