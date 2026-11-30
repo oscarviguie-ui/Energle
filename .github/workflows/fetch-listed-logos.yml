@@ -1,0 +1,38 @@
+name: Fetch "Listed on" logos
+# One-off (run by hand): saves the icon of each directory that lists Energle into img/listed/, so the footer shows
+# them from energle.org itself. Tries the site's own apple-touch-icon, then its favicon, then DuckDuckGo's copy.
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download icons
+        run: |
+          set -u
+          mkdir -p img/listed
+          ok() { [ -s "$1" ] && file "$1" | grep -qiE 'image|icon|svg'; }
+          for pair in listdle:listdle.com nestdle:www.nestdle.com dles:dles.aukspot.com dlegames:dlegames.gg alldle:www.alldle.net dlehunt:dlehunt.com goldles:www.goldles.com; do
+            id=${pair%%:*}; host=${pair#*:}; done_=0
+            for path in apple-touch-icon.png favicon.svg favicon.png favicon.ico; do
+              ext=${path##*.}; out="img/listed/$id.$ext"
+              curl -sfL --max-time 20 -A "Mozilla/5.0 Energle" "https://$host/$path" -o "$out" || true
+              if ok "$out"; then echo "$id <- https://$host/$path ($(file -b "$out" | cut -c1-60))"; done_=1; break; else rm -f "$out"; fi
+            done
+            if [ $done_ = 0 ]; then
+              curl -sfL --max-time 20 "https://icons.duckduckgo.com/ip3/$host.ico" -o "img/listed/$id.ico" || true
+              if ok "img/listed/$id.ico"; then echo "$id <- duckduckgo"; else rm -f "img/listed/$id.ico"; echo "$id: none"; fi
+            fi
+          done
+          ls -la img/listed
+          echo "--- Listdle game page:"; curl -s -o /dev/null -w "%{http_code} %{url_effective}\n" -L "https://listdle.com/games/play-energle/"
+          curl -sL "https://listdle.com/games/play-energle/" | grep -oiE 'rated[^<]{0,40}' | head -3 || true
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add img/listed
+          git diff --cached --quiet || git commit -m "Listed-on logos"
+          git push
