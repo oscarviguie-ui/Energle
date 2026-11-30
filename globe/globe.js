@@ -3547,7 +3547,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ============================================================
-//  "LISTED ON" (test): the directories that list Energle, on a line under the data sources. Nestdle's own badge, then
+//  "LISTED ON": the directories that list Energle, on a line under the data sources. Nestdle's own badge, then
 //  the others as small links; Dlehunt takes ratings, so its link asks for one. (None of them shows a rating yet.)
 // ============================================================
 // [name, page, icon in img/listed/, rating ([stars, count], as the site showed it on 30 Nov 2026) or a call to rate]
@@ -3571,7 +3571,7 @@ function listedHTML() {
     }).join('')
     + '</div>';
 }
-if (window.ENERGLE_TEST) document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', () => {   // (live since 30 Nov)
   if (typeof footerHTML !== 'function') return;
   const _f = window.footerHTML;
   window.footerHTML = function () { return _f.apply(this, arguments).replace(/<\/footer>$/, listedHTML() + '</footer>'); };
