@@ -1526,3 +1526,6 @@ footer .ft-dir { display: inline-flex; align-items: center; gap: 6px; height: 28
 footer .ft-dir:hover { border-color: #cfcabd; text-decoration: none; color: #1a1a1a; }
 .ft-rate { display: inline-flex; align-items: center; gap: 3px; padding-left: 6px; border-left: 1px solid #e4e2dc; color: #c58a00; font-weight: 600; }
 @media (max-width: 600px) { .ft-listed { gap: 6px; } .ft-listed-l { flex-basis: 100%; text-align: center; } }
+.ft-ico { width: 16px; height: 16px; border-radius: 4px; object-fit: contain; }
+footer .ft-dir { padding-left: 8px; }
+.ft-rn { color: #b9a46a; font-weight: 500; }
