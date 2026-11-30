@@ -3545,3 +3545,27 @@ document.addEventListener('DOMContentLoaded', () => {
   let q = 0;
   new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; ftHubSolve(); }); }).observe(document.body, { childList: true, subtree: true });
 });
+
+// ============================================================
+//  "LISTED ON" (test): the directories that list Energle, on a line under the data sources. Nestdle's own badge, then
+//  the others as small links; Dlehunt takes ratings, so its link asks for one. (None of them shows a rating yet.)
+// ============================================================
+const LISTED_ON = [
+  ['The Dles', 'https://dles.aukspot.com/'],
+  ['DLE Games', 'https://dlegames.gg/game/energle/'],
+  ['Alldle', 'https://www.alldle.net/game/energle'],
+  ['Dlehunt', 'https://dlehunt.com/game/energle', 'Rate it'],
+  ['Goldles', 'https://www.goldles.com/'],
+];
+function listedHTML() {
+  return '<div class="ft-listed"><span class="ft-listed-l">Listed on</span>'
+    + '<a class="ft-badge" href="https://www.nestdle.com/games/energle.html?utm_source=badge" target="_blank" rel="noopener"><img src="https://www.nestdle.com/img/badge.svg" alt="Listed on Nestdle" width="200" height="48" loading="lazy"></a>'
+    + LISTED_ON.map(([n, u, ask]) => '<a class="ft-dir" href="' + u + '" target="_blank" rel="noopener">' + n
+      + (ask ? ' <span class="ft-rate"><svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><path fill="currentColor" d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>' + ask + '</span>' : '') + '</a>').join('')
+    + '</div>';
+}
+if (window.ENERGLE_TEST) document.addEventListener('DOMContentLoaded', () => {
+  if (typeof footerHTML !== 'function') return;
+  const _f = window.footerHTML;
+  window.footerHTML = function () { return _f.apply(this, arguments).replace(/<\/footer>$/, listedHTML() + '</footer>'); };
+});
