@@ -1067,6 +1067,11 @@ if (globeOn()) document.addEventListener('DOMContentLoaded', () => {
 // What's new: the Clue Shop from round 1 (while window.SHOP_FROM_START is set)
 const SHOP_ROUND1_UPDATE = ['23 Nov', 'Clue Shop from round 1',
   'The Clue Shop now opens before your first guess: trade a guess for a clue card whenever you like, even to start. Your last guess can never be spent, so you always get a final try.'];
+// shown with it, as "Also new": names that can't be taken, and one player across devices
+const ACCOUNT_UPDATE = ['30 Nov', 'Your name is yours, on every device',
+  'Your leaderboard name is now tied to a private key that only your browser holds, so nobody else can post scores under it, even by typing the same name. '
+  + 'Playing on a phone and a laptop? In Stats, <b>Use on another device</b> shows a code: enter it on the other one and both play as you. '
+  + 'A game finished on one shows as finished on the other, and Stats lists the devices linked to your name.'];
 const FE_UPDATE = ['26 Nov', 'A new layer: final energy',
   'Energle showed electricity: about a fifth of the energy the world uses. Now it shows all of it, every fuel followed to where it is used '
   + 'and what for: industry, transport, homes, services, raw materials. Electricity becomes one source among six, so you see how electrified '
@@ -1221,6 +1226,8 @@ function showNoticeWide() {
     + '<div class="nx-text"><span class="nx-new">New · ' + d0 + '</span><h3>' + t0 + '</h3><p>' + x0 + '</p>'
     + '<div class="nx-ctas">' + ctas + '</div>'
     + (open || shopNews || feNews ? '' : '<p class="nx-lock">🔒 Explore opens once you’ve finished today’s puzzle.</p>') + '</div></section>'
+    + (feNews ? '<section class="nx-also"><span class="nx-also-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="12" height="9" rx="1.5"/><path d="M6 17.5h5M8.5 14v3.5"/><rect x="16.5" y="7.5" width="5" height="10" rx="1.2"/><path d="M18.5 15.5h1"/></svg></span>'
+      + '<div class="nx-also-t"><span class="nx-new nx-new--also">Also new · ' + ACCOUNT_UPDATE[0] + '</span><h3>' + ACCOUNT_UPDATE[1] + '</h3><p>' + ACCOUNT_UPDATE[2] + '</p></div></section>' : '')
     + '<div class="nx-earlier"><span class="nt-eyebrow nx-sub">Earlier updates</span><ol class="nt-log nx-log">'
     + UPDATES.slice(1).map(([d, t, x]) => '<li title="' + escHtml(x.replace(/<[^>]+>/g, '')) + '"><span class="nt-date">' + d + '</span><span class="nt-item"><strong>' + t + '</strong><span class="nx-x">' + x + '</span></span></li>').join('') + '</ol></div>'
     + '<div class="nx-foot"><div class="nt-soon"><span class="nt-eyebrow">Coming soon</span><div class="nx-soon-row">'
