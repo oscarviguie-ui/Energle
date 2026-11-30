@@ -206,7 +206,7 @@ const GLOBE_GROUPS = [
   { id: 'brics', chip: 'BRICS', name: 'BRICS', bloc: true, iso: 'BRA RUS IND CHN ZAF EGY ETH IRN ARE IDN' },
 ];
 // on trial (test page): three more blocs
-if (window.ENERGLE_TEST) GLOBE_GROUPS.push(
+GLOBE_GROUPS.push(
   { id: 'oecd', chip: 'OECD', name: 'OECD', bloc: true, iso: 'AUS AUT BEL CAN CHL COL CRI CZE DNK EST FIN FRA DEU GRC HUN ISL IRL ISR ITA JPN KOR LVA LTU LUX MEX NLD NZL NOR POL PRT SVK SVN ESP SWE CHE TUR GBR USA' },
   { id: 'nato', chip: 'NATO', name: 'NATO', bloc: true, iso: 'ALB BEL BGR CAN HRV CZE DNK EST FIN FRA DEU GRC HUN ISL ITA LVA LTU LUX MNE NLD MKD NOR POL PRT ROU SVK SVN ESP SWE TUR GBR USA' },
   { id: 'asean', chip: 'ASEAN', name: 'ASEAN', bloc: true, iso: 'BRN KHM IDN LAO MYS MMR PHL SGP THA VNM TLS' });
@@ -333,7 +333,7 @@ function globeTabs() {
   const bar = document.getElementById('gl-tabs'), cards = [...document.querySelectorAll('#clue-cards .ic-card')]; if (!bar) return;
   const names = cards.map(c => { const t = ((c.querySelector('.ic-title') || {}).textContent || 'Clue card').split('·')[0].trim(); return GLOBE_TAB_NAMES[t] || t; });
   GLOBE_TAB = GLOBE_TAB_NAME === 'Profile' ? 0 : names.indexOf(GLOBE_TAB_NAME) + 1;     // a card the panel lacks: back to Profile
-  bar.innerHTML = '<button type="button" class="gl-tab" role="tab" data-t="0">' + (window.ENERGLE_TEST ? 'Electricity Mix' : 'Profile') + '</button>'
+  bar.innerHTML = '<button type="button" class="gl-tab" role="tab" data-t="0">' + 'Electricity Mix' + '</button>'
     + (cards.length ? '<span class="gl-tabs-sep" aria-hidden="true"></span>' : '') + names.map((n, i) => '<button type="button" class="gl-tab gl-tab--card" role="tab" data-t="' + (i + 1) + '">' + n + '</button>').join('');
   if (!bar.dataset.bound) { bar.dataset.bound = '1'; bar.addEventListener('click', e => { const b = e.target.closest('.gl-tab'); if (b) globeTab(+b.dataset.t); }); }
   globeStackFit();
@@ -541,7 +541,7 @@ const GLOBE_VIEWS = {
   namerica: [-92, 33, 3900], samerica: [-60, -19, 3500],
   eu: [13, 51, 2200], g7: [-35, 45, 6200], opec: [20, 18, 5200], brics: [62, 18, 6500],
 };
-if (window.ENERGLE_TEST) Object.assign(GLOBE_VIEWS, { oecd: [-25, 40, 7000], nato: [-35, 50, 6800], asean: [113, 8, 3400] });
+Object.assign(GLOBE_VIEWS, { oecd: [-25, 40, 7000], nato: [-35, 50, 6800], asean: [113, 8, 3400] });
 let GLOBE_PROJ = 'globe';
 function globeProj(type) {
   if (!GLOBE || GLOBE_PROJ === type) return;
@@ -1072,7 +1072,7 @@ const ACCOUNT_UPDATE = ['30 Nov', 'Your name is yours, on every device',
   'Your leaderboard name is now tied to a private key that only your browser holds, so nobody else can post scores under it, even by typing the same name. '
   + 'Playing on a phone and a laptop? In Stats, <b>Use on another device</b> shows a code: enter it on the other one and both play as you. '
   + 'A game finished on one shows as finished on the other, and Stats lists the devices linked to your name.'];
-const FE_UPDATE = ['26 Nov', 'A new layer: final energy',
+const FE_UPDATE = ['30 Nov', 'A new layer: final energy',
   'Energle showed electricity: about a fifth of the energy the world uses. Now it shows all of it, every fuel followed to where it is used '
   + 'and what for: industry, transport, homes, services, raw materials. Electricity becomes one source among six, so you see how electrified '
   + 'a country really is, who still cooks with wood, where pipes heat whole cities. Every card now also gives the year of its data; a red year with a ! '
@@ -1306,7 +1306,7 @@ function showExploreTour(fromNews) {
 if (globeOn()) document.addEventListener('DOMContentLoaded', () => {
   if (typeof UPDATES !== 'undefined' && !UPDATES.some(u => u[1] === EXPLORE_UPDATE[1])) UPDATES.unshift(EXPLORE_UPDATE);
   if (typeof UPDATES !== 'undefined' && window.SHOP_FROM_START && !UPDATES.some(u => u[1] === SHOP_ROUND1_UPDATE[1])) UPDATES.unshift(SHOP_ROUND1_UPDATE);
-  if (typeof UPDATES !== 'undefined' && window.USE_CARD && !UPDATES.some(u => u[1] === FE_UPDATE[1])) UPDATES.unshift(FE_UPDATE);   // draft, test page
+  if (typeof UPDATES !== 'undefined' && !UPDATES.some(u => u[1] === FE_UPDATE[1])) UPDATES.unshift(FE_UPDATE);
   window.showNotice = showNoticeWide;
   const _maybe = maybeShowNotice;
   window.maybeShowNotice = function () {
@@ -2242,7 +2242,7 @@ if (globeOn()) document.addEventListener('DOMContentLoaded', () => {
     const p = _ens.apply(this, arguments);
     const note = document.querySelector('#username-modal p'); if (note) note.textContent = 'How you appear on the leaderboard. You can change it later in Stats.';
     nameGuard();
-    if (window.ENERGLE_TEST) deviceLinkInPrompt();
+    deviceLinkInPrompt();
     return p;
   };
   // Stats: a small "Change name" link under the name
@@ -2254,7 +2254,7 @@ if (globeOn()) document.addEventListener('DOMContentLoaded', () => {
       who.insertAdjacentHTML('beforeend', '<button type="button" class="rn-link">Change name</button>'
         + (NAME_CLAIM === 'other' ? '<span class="rn-held">Another device holds this name: your next result will ask you for a new one.</span>' : ''));
       who.querySelector('.rn-link').addEventListener('click', showRenameModal);
-      if (window.ENERGLE_TEST) {
+      {   // (launched 30 Nov)
         const rn = who.querySelector('.rn-link'), row = document.createElement('span'); row.className = 'rn-links';
         rn.replaceWith(row); row.appendChild(rn);                       // both links on one row, under the name
         row.insertAdjacentHTML('beforeend', '<button type="button" class="rn-link dv-link">Use on another device</button>');
@@ -2463,14 +2463,14 @@ if (EV_ON()) document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ============================================================
-//  FINAL ENERGY USE (test page: window.USE_CARD): a card under the charts with the country's final energy use (UN
+//  FINAL ENERGY USE (live since 30 Nov): a card under the charts with the country's final energy use (UN
 //  Energy Statistics, data/usage.json, scripts/build_usage.py), two ways that add up to the same total. Sources: fuels used
 //  on site (oil, natural gas, coal, biomass) and what is made elsewhere (electricity, district heat). Applications:
 //  industry, transport, homes, services, feedstocks. A flow links the two; ? buttons define final energy and each group.
 //  Country vs world bars, a tile per part (the world's share beside it), and each part over time; pointing at a part
 //  picks out its line. Daily, Archive and Explore (single countries).
 // ============================================================
-const UC_ON = () => globeOn() && !!window.USE_CARD;
+const UC_ON = () => globeOn();
 const UC_SECTORS = [
   { k: 'Industry', c: '#5b6b82', tip: 'Factories, mines and construction',
     ic: '<path d="M3 20V11l5 3v-3l5 3v-3l5 3V5h3v15z"/><path d="M7 17h2M12 17h2M16.5 17h1.5"/>' },
@@ -3038,7 +3038,7 @@ function markDates() {
     if (!off && bang) { bang.remove(); b.removeAttribute('title'); }
   });
 }
-if (globeOn() && window.ENERGLE_TEST) document.addEventListener('DOMContentLoaded', () => {
+if (globeOn()) document.addEventListener('DOMContentLoaded', () => {
   let queued = false;
   const mo = new MutationObserver(() => {
     if (queued) return; queued = true;
@@ -3092,7 +3092,7 @@ function ucShadeMark() {   // the tile that colours the map stays marked
     t.classList.toggle('is-map', on);
   });
 }
-if (globeOn() && window.ENERGLE_TEST) document.addEventListener('DOMContentLoaded', () => {
+if (globeOn()) document.addEventListener('DOMContentLoaded', () => {
   document.body.classList.add('ex-test');
   document.addEventListener('click', e => {
     const t = e.target.closest('#use-card .uc-tile'); if (!t || !document.body.classList.contains('at-globe')) return;
@@ -3138,7 +3138,7 @@ function exBigMap(on) {
   const fit = () => { try { if (GLOBE) GLOBE.resize(); } catch (e) {} try { ucFlowDraw(); } catch (e) {} };
   requestAnimationFrame(fit); setTimeout(fit, 350);
 }
-if (globeOn() && window.ENERGLE_TEST) document.addEventListener('DOMContentLoaded', () => {
+if (globeOn()) document.addEventListener('DOMContentLoaded', () => {
   let big = false; try { big = localStorage.getItem(EX_BIG_KEY) === '1'; } catch (e) {}
   document.body.classList.toggle('ex-bigmap', big);
   const addBtn = () => {
@@ -3261,7 +3261,7 @@ function exRowLock() {
   // the profile's charts and flow arrive late: whenever the panel's size changes, measure again
   if (!side.dataset.exRo && typeof ResizeObserver !== 'undefined') { side.dataset.exRo = '1'; new ResizeObserver(() => requestAnimationFrame(exRowLock)).observe(side); }
 }
-if (window.ENERGLE_TEST) {
+{   // (launched 30 Nov)
   const _gt = window.globeTab;
   // the profile's charts and flow are drawn a frame or two later: measure again once they are in
   let exT = 0; const exLockSoon = () => { exRowLock(); requestAnimationFrame(() => requestAnimationFrame(exRowLock)); clearTimeout(exT); exT = setTimeout(exRowLock, 400); };
@@ -3413,7 +3413,7 @@ async function gsPull() {
   })().finally(() => { GS.busy = null; });
   return GS.busy;
 }
-if (window.ENERGLE_TEST) document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', () => {
   const _save = window.saveDailyState;
   if (typeof _save === 'function') window.saveDailyState = function () {
     const r = _save.apply(this, arguments);
@@ -3483,7 +3483,7 @@ function deviceShow() {       // wherever the name is shown with its links: Stat
     el.innerHTML = html;
   });
 }
-if (window.ENERGLE_TEST) document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', () => {
   setTimeout(deviceTouch, 800);
   const _dm = window.showDeviceModal;
   window.showDeviceModal = function () { const r = _dm.apply(this, arguments); deviceShow(); return r; };
@@ -3513,7 +3513,7 @@ function ftOthersTip(lab, e) {
   FT_TIP_ON = true; showTooltip(html, lab, e && e.clientX != null ? e.clientX - r.left : r.width / 2, e && e.clientY != null ? e.clientY - r.top : 0);
   return true;
 }
-if (window.ENERGLE_TEST) {
+{   // (launched 30 Nov)
   document.addEventListener('mouseover', e => {
     const lab = e.target.closest && e.target.closest('.ft-lab[data-top]');
     if (lab && lab.dataset.top) ftOthersTip(lab, e);
@@ -3541,7 +3541,7 @@ function ftHubSolve() {
     if (l) l.textContent = known ? c.name : 'this country';
   });
 }
-if (window.ENERGLE_TEST) document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', () => {
   let q = 0;
   new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; ftHubSolve(); }); }).observe(document.body, { childList: true, subtree: true });
 });
