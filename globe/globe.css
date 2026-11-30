@@ -1529,3 +1529,12 @@ footer .ft-dir:hover { border-color: #cfcabd; text-decoration: none; color: #1a1
 .ft-ico { width: 16px; height: 16px; border-radius: 4px; object-fit: contain; }
 footer .ft-dir { padding-left: 8px; }
 .ft-rn { color: #b9a46a; font-weight: 500; }
+
+/* the directory links match Nestdle's badge beside them: white cards, the same border and corners, the same height */
+.ft-listed { gap: 8px 10px; }
+.ft-badge img { width: 150px; height: 36px; }
+footer .ft-dir { height: 36px; padding: 0 12px 0 8px; gap: 8px; border-radius: 10px; border-color: #d9dee8; color: #111827; font-size: .78rem; font-weight: 700; }
+footer .ft-dir:hover { border-color: #b8c0d0; box-shadow: 0 1px 4px rgba(17,24,39,.08); }
+.ft-ico { width: 22px; height: 22px; border-radius: 6px; }
+.ft-rate { font-size: .74rem; }
+@media (max-width: 600px) { .ft-badge img { width: 133px; height: 32px; } footer .ft-dir { height: 32px; font-size: .74rem; } .ft-ico { width: 18px; height: 18px; } }
