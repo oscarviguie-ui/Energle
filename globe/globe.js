@@ -3787,9 +3787,9 @@ function trLegend(F) {
 function trSet(on, fit) { TR.on = !!on; TR.k = (GLOBE_SEL ? GLOBE_SEL.iso3 : '') + '|' + GLOBE_REGION + '|' + (document.body.classList.contains('at-globe') ? 1 : 0); const b = document.getElementById('ex-trade'); if (b) b.setAttribute('aria-pressed', String(TR.on)); document.body.classList.toggle('tr-on', TR.on); trDraw(fit); }
 if (window.ENERGLE_TEST && globeOn()) document.addEventListener('DOMContentLoaded', () => {
   const addBtn = () => {
-    const wrap = document.querySelector('.gl-wrap'); if (!wrap || !document.getElementById('ex-big')) return setTimeout(addBtn, 500);
+    const wrap = document.querySelector('.gl-wrap'); if (!wrap) return setTimeout(addBtn, 500);
     if (document.getElementById('ex-trade')) return;
-    document.getElementById('ex-big').insertAdjacentHTML('beforebegin', '<button type="button" class="ex-big ex-trade" id="ex-trade" aria-pressed="false">'
+    wrap.insertAdjacentHTML('beforeend', '<button type="button" class="ex-trade" id="ex-trade" aria-pressed="false">'
       + '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 12.5C4 6 9 3.5 13.5 4.5"/><path d="M11 2.5l2.5 2-2 2.5"/><circle cx="2.5" cy="12.5" r="1.3" fill="currentColor" stroke="none"/></svg><span>Trade flows</span></button>');
     document.getElementById('ex-trade').addEventListener('click', () => trSet(!TR.on, true));
   };
