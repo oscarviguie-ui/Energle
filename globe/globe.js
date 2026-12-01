@@ -255,7 +255,7 @@ function globeCountryHTML(c) {
     + '<div class="gl-tabs" id="gl-tabs" role="tablist" aria-label="Profile and clue cards"></div>'
     + '<button type="button" class="gl-x" id="gl-x" aria-label="Close">×</button></div>'
     + '<div class="gl-pane" id="gl-pane-profile">' + globeCardsHTML()
-    + '<p class="gl-more-row"><a class="gl-cpage" href="/country/' + countrySlug(c.name) + '/" target="_blank" rel="noopener">Read about ' + escHtml(c.name) + '’s electricity ↗</a></p>'   // its own page, in words
+    + (window.ENERGLE_TEST ? '' : '<p class="gl-more-row"><a class="gl-cpage" href="/country/' + countrySlug(c.name) + '/" target="_blank" rel="noopener">Read about ' + escHtml(c.name) + '’s electricity ↗</a></p>')   // its own page, in words
     + '</div><section id="clue-cards" class="gl-cards gl-pane"></section>';
 }
 function globeRegionHTML(r) {
@@ -3255,7 +3255,7 @@ function exRowLock() {
     // count that line, so going on to a country doesn't move anything
     // (only when the content itself is taller than the row: a panel held at the row's height says nothing new)
     const cur = side.offsetHeight;
-    if (cur > EX_ROW.h) EX_ROW.h = cur + (side.querySelector('.gl-more-row, .gl-def') ? 0 : 40);
+    if (cur > EX_ROW.h) EX_ROW.h = cur + (window.ENERGLE_TEST || side.querySelector('.gl-more-row, .gl-def') ? 0 : 40);   // (test: no such line)
   }
   if (EX_ROW.h && side.style.minHeight !== EX_ROW.h + 'px') side.style.minHeight = EX_ROW.h + 'px';
   // the profile's charts and flow arrive late: whenever the panel's size changes, measure again
@@ -3607,9 +3607,7 @@ const TR_W = (k, add = 0) => ['interpolate', ['linear'], ['zoom'], ...[[0, 0.85]
 const TR_FUELS = ['crude', 'refined', 'gas', 'lng', 'coal'];
 const trOnly = () => TR.peek ? new Set([TR.peek]) : TR.fuel ? new Set(TR.fuel) : null;
 // a fuel's place in the Final energy card's sources (Oil, Natural gas, Coal), and back
-// an electricity source colouring Explore's map (the legend's Gas, Nuclear...) narrows electricity trade to the countries
-// that make at least 5% of their power from it
-const TR_SRC_MIN = 0.05;
+// an electricity source colouring Explore's map (the legend's Gas, Nuclear...): trade flows switch to electricity
 const trSrc = () => !TR_DAILY && typeof GLOBE_SHADE !== 'undefined' && GLOBE_SHADE && !String(GLOBE_SHADE).startsWith('fe:') ? GLOBE_SHADE : null;
 function trSrcMap(src) {
   const cat = typeof CATEGORIES !== 'undefined' ? CATEGORIES.find(c => c.key === src) : null, keys = cat ? cat.members : [src];
@@ -3658,7 +3656,7 @@ function trFlows() {
     return { kind: 'country', title: sel.name, year, flows: out, home: [sel] };
   }
   if (rid && rid !== 'all') {
-    const g = groupOf(rid), mem = COUNTRIES.filter(g.test), inG = new Set(mem.map(m => m.iso3));
+    const g = groupOf(rid), mem = trMembers(rid), inG = new Set(mem.map(m => m.iso3));
     let inside = 0, year = null;
     // each flow once: what members buy (from anyone, members included, as the buyer reports it), and what they sell
     // outside (as the seller reports it; sales to other members are already in their purchases)
@@ -3673,16 +3671,31 @@ function trFlows() {
   let year = null; COUNTRIES.forEach(c => { year = rowFlows(c, 'in', () => true) || year; });
   return { kind: 'world', title: 'The world', year, flows: trRegions(out.filter(f => f.fuel !== 'other')), home: [] };   // ("Others" would count flows twice)
 }
+// a group's countries for the trade layer; a source's group (Hydro producers...): the 20 with the highest share of it
+const TR_SRC_TOP = 20;
+const trSrcOf = rid => /^src_/.test(rid) ? String(groupOf(rid).name || '').replace(/ producers$/, '') : null;
+function trMembers(rid) {
+  const g = groupOf(rid), src = trSrcOf(rid);
+  if (!src) return COUNTRIES.filter(g.test);
+  const sm = trSrcMap(src);
+  return COUNTRIES.filter(c => (sm.get(c.iso3) || 0) > 0).sort((a, b) => sm.get(b.iso3) - sm.get(a.iso3)).slice(0, TR_SRC_TOP);
+}
 // electricity: each country's neighbours, [a2, name, imports TWh, exports TWh] (ENTSO-E in Europe, EIA and BACI elsewhere)
 function trNB(c) { const e = CARDS_DATA && CARDS_DATA.countries && CARDS_DATA.countries[c.iso3] && CARDS_DATA.countries[c.iso3].elec; return e && e.NB ? (e.ALL ? Object.assign({}, e, { NB: e.ALL }) : e) : null; }   // ALL: every neighbour (the card shows six)
 function trPowerFlows() {
-  const src = trSrc(), sm = src ? trSrcMap(src) : null, uses = c => !sm || (sm.get(c.iso3) || 0) >= TR_SRC_MIN;
-  const out = [], add = (from, to, v) => { if (from && to && from !== to && v > 0 && (uses(from) || uses(to))) out.push({ from, to, fuel: 'power', v }); };
+  const out = [], add = (from, to, v) => { if (from && to && from !== to && v > 0) out.push({ from, to, fuel: 'power', v }); };
   const sel = trS(), rid = trR(), want = sd => TR.side === sd || TR.side === 'both';
   if (sel) {
     const e = trNB(sel);
     if (e) e.NB.forEach(r => { const p = trA2(r[0]); if (!p) return; if (want('in')) add(p, sel, r[2]); if (want('out')) add(sel, p, r[3]); });
     return { kind: 'country', title: sel.name, year: e && e.year, flows: out, home: [sel] };
+  }
+  if (rid && trSrcOf(rid)) {        // a source: the biggest lines of the countries with the most of it in their mix
+    const g = groupOf(rid), mem = trMembers(rid), inG = new Set(mem.map(m => m.iso3));
+    let year = null;
+    COUNTRIES.forEach(c => { const e = trNB(c); if (!e) return; year = year || e.year;
+      e.NB.forEach(r => { const p = trA2(r[0]); if (p && (inG.has(p.iso3) || inG.has(c.iso3))) add(p, c, r[2]); }); });
+    return { kind: 'group', within: true, srcTop: trSrcOf(rid), title: g.name, year, flows: out.sort((a, b) => b.v - a.v).slice(0, TR_PER_REGION), home: mem, inside: 0, border: 0 };
   }
   if (rid && rid !== 'all') {
     const g = groupOf(rid), mem = COUNTRIES.filter(g.test), inG = new Set(mem.map(m => m.iso3));
@@ -3897,13 +3910,13 @@ function trLegend(F) {
   // the year in red with a ! when it isn't the electricity data's year (the selected country's, else most countries'), as elsewhere
   const ref = String(trS() ? trS().latestYear : trRefYear()), yr = F.year ? String(F.year) : '';
   const yH = !yr ? '' : ' · ' + (yr !== ref ? '<b class="tr-yr is-off" title="Not the same year as the electricity data (' + ref + ')">' + yr + '<span class="cd-bang" aria-hidden="true">!</span></b>' : yr);
-  const src = TR.kind === 'power' ? trSrc() : null;
-  const srcH = src ? '<div class="tr-src"><i style="background:' + colorOf(src) + '"></i>Only countries making ≥' + Math.round(TR_SRC_MIN * 100) + '% of their power from ' + escHtml(src.toLowerCase()) + '</div>' : '';
+  const st = trSrcOf(trR() || '');
+  const srcSub = st && !trS() ? (F.flows.length ? 'The ' + TR_PER_REGION + ' biggest ' + (TR.kind === 'power' ? 'lines' : 'flows') + ' of the ' + TR_SRC_TOP + ' countries most reliant on ' + escHtml(st.toLowerCase()) : 'No ' + what + ' trade for these countries') : null;
   const why = '<span class="tr-q" tabindex="0" role="button" aria-label="Why boe/d and $ differ">?<span class="tr-qt" role="tooltip">boe/d counts energy, $ counts value: gas and coal cost less per boe</span></span>';
   el.innerHTML = '<div class="tr-h"><span class="tr-seg tr-kind">' + kseg('fuel', 'Fuels') + kseg('power', 'Electricity') + '</span><span>' + escHtml(F.title) + yH + '</span>'
     + '<button type="button" class="tr-more" aria-label="More options" aria-expanded="' + !!TR.open + '"><svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'
     + '<button type="button" class="tr-x" aria-label="Hide trade flows">×</button></div>'
-    + srcH + '<div class="tr-sub">' + (src && !F.flows.length ? 'No electricity trade involving these countries' : sub) + '</div>'
+    + '<div class="tr-sub">' + (srcSub || sub) + '</div>'
     + '<div class="tr-ctl">' + (F.kind !== 'world' && !F.within ? '<span class="tr-seg">' + seg('in', TR.kind === 'power' ? 'Imports' : 'Buys') + seg('out', TR.kind === 'power' ? 'Exports' : 'Sells') + seg('both', 'Both') + '</span>' : '')
     + (TR.kind === 'power' ? '<span class="tr-unit">TWh a year · both directions</span>' : '<span class="tr-seg">' + ['boe', 'usd'].map(u => '<button type="button" data-tr-unit="' + u + '" aria-pressed="' + (TR.unit === u) + '">' + (u === 'usd' ? '$' : 'boe/d') + '</button>').join('') + '</span>' + why) + '</div>'
     + '<div class="tr-key">' + (TR.kind === 'power'
@@ -3990,13 +4003,15 @@ if (window.ENERGLE_TEST && globeOn()) document.addEventListener('DOMContentLoade
 //  colours only the selected group's countries, its scale fitted to them; changing group recolours. With a country
 //  picked, the group menu reads "Country".
 // ============================================================
+let EX_PAINT = 0;
 function exGroupOnly(sh) {
-  if (!window.ENERGLE_TEST || !GLOBE_REGION || GLOBE_REGION === 'all' || !Array.isArray(sh) || !document.body.classList.contains('at-globe')) return sh;
+  if (!EX_PAINT || !window.ENERGLE_TEST || !GLOBE_REGION || GLOBE_REGION === 'all' || !Array.isArray(sh) || !document.body.classList.contains('at-globe')) return sh;
   const g = groupOf(GLOBE_REGION), ok = new Set(COUNTRIES.filter(g.test).map(c => c.iso3));
   return sh.filter(x => ok.has(x[0]));
 }
 if (window.ENERGLE_TEST) document.addEventListener('DOMContentLoaded', () => {
   ['globeShares', 'ucShares'].forEach(fn => { const _f = window[fn]; if (typeof _f === 'function') window[fn] = function () { return exGroupOnly(_f.apply(this, arguments)); }; });
+  ['globeShade', 'ucShadeMap'].forEach(fn => { const _f = window[fn]; if (typeof _f === 'function') window[fn] = function () { EX_PAINT++; try { return _f.apply(this, arguments); } finally { EX_PAINT--; } }; });
   const _ms = window.globeMoreSync;
   if (typeof _ms === 'function') window.globeMoreSync = function () {
     const r = _ms.apply(this, arguments);
@@ -4191,4 +4206,19 @@ if (window.ENERGLE_TEST && globeOn()) document.addEventListener('DOMContentLoade
     document.body.classList.remove('fx-pulse'); void document.body.offsetWidth; document.body.classList.add('fx-pulse');
     setTimeout(() => document.body.classList.remove('fx-pulse'), 3200);
   }, 1000);
+});
+
+// test: the legend's sources compare countries, so locking one while a country is open leaves the country for that
+// source's group (with trade flows on, they show its top countries' trade)
+if (window.ENERGLE_TEST && globeOn()) document.addEventListener('DOMContentLoaded', () => {
+  const _fs = window.focusSource;
+  window.focusSource = function (src) {
+    if (lockedSource && GLOBE_SEL && document.body.classList.contains('at-globe') && document.getElementById('gl-wrap')) {
+      const keep = lockedSource;
+      if (UC_SHADE) UC_SHADE = null;
+      try { globeSelect(null); } catch (e) {}
+      lockedSource = keep; GLOBE_SHADE = null;      // so the source is applied afresh, as a group
+    }
+    return _fs.apply(this, arguments);
+  };
 });

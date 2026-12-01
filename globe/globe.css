@@ -1556,7 +1556,7 @@ footer .ft-dir:hover { border-color: #b8c0d0; box-shadow: 0 1px 4px rgba(17,24,3
 .tr-h span { flex: 1; min-width: 0; font-weight: 600; color: #1a1a1a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tr-x { border: 0; background: none; font-size: 1.1rem; line-height: 1; color: #888; cursor: pointer; padding: 0 2px; }
 .tr-sub { color: #666; line-height: 1.35; }
-.tr-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.tr-ctl { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .tr-seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: 999px; background: #f1efe9; }
 .tr-seg button { border: 0; background: transparent; border-radius: 999px; padding: 3px 10px; font: inherit; font-weight: 600; color: #555; cursor: pointer; }
 .tr-seg button[aria-pressed="true"] { background: #1a1a1a; color: #fff; }
@@ -1693,10 +1693,10 @@ body.ex-test #gm-card .gm-shade { left: 8px; right: auto; bottom: 14px; max-widt
 /* Explore, wide screens: the profile pane fills the map's height; the charts take what is left, so nothing is left
    empty under the source legend */
 @media (min-width: 1100px) {
-  body.ex-rowlock.at-globe #gl-pane-profile:not([hidden]) { flex: 1 1 auto; }
-  body.ex-rowlock.at-globe .gl-side #gl-pane-profile > #charts-section { flex: 1 0 auto; }
-  body.ex-rowlock.at-globe .gl-side #charts-section > #chart-left, body.ex-rowlock.at-globe .gl-side #charts-section > #chart-right { display: flex; flex-direction: column; }
-  body.ex-rowlock.at-globe .gl-side #line-wrapper, body.ex-rowlock.at-globe .gl-side #bar-wrapper { flex: 1 0 auto; }
+  body.ex-test.ex-rowlock.at-globe #gl-pane-profile:not([hidden]) { flex: 1 1 auto; }
+  body.ex-test.ex-rowlock.at-globe .gl-side #gl-pane-profile > #charts-section { flex: 1 0 auto; }
+  body.ex-test.ex-rowlock.at-globe .gl-side #charts-section > #chart-left, body.ex-test.ex-rowlock.at-globe .gl-side #charts-section > #chart-right { display: flex; flex-direction: column; }
+  body.ex-test.ex-rowlock.at-globe .gl-side #line-wrapper, body.ex-test.ex-rowlock.at-globe .gl-side #bar-wrapper { flex: 1 0 auto; }
 }
 /* the trade key: the data's year flagged as elsewhere; why boe/d and $ differ; which countries an electricity source keeps */
 .tr-legend .tr-yr { font-weight: 800; }
