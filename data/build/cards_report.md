@@ -38,4 +38,5 @@ No shop (fewer than 3 cards): PRK, TWN, XKX
 ## Log
 
 ```
+  trade: 183 partner tonnages off the typical price per boe, recomputed from their value (e.g. AFG refined at $24.5, DZA refined at $322.3, DZA refined at $304.4, AGO refined at $5479.5, AGO refined at $304.4, AGO refined at $309.1)
 ```
