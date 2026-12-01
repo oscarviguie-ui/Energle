@@ -1632,7 +1632,7 @@ body.ex-test.at-globe .ex-trade { display: inline-flex; }
 
 /* the map's colour key (a source picked on the Final energy or Electricity card): bottom right, beside the credits'
    (i), in two short lines: "■ Oil of final energy ×", then the scale */
-body.ex-test .gl-shade { left: auto; right: 40px; bottom: 8px; width: max-content; max-width: 200px; padding: 6px 28px 7px 10px; gap: 3px 6px; flex-wrap: wrap; font-size: .72rem; }
+body.ex-test .gl-shade { left: auto; right: 8px; bottom: 36px; width: max-content; max-width: 200px; padding: 6px 28px 7px 10px; gap: 3px 6px; flex-wrap: wrap; font-size: .72rem; }
 body.ex-test .gl-shade-name { gap: 5px; }
 body.ex-test .gl-shade-txt { color: #777; white-space: nowrap; }
 body.ex-test .gl-shade-scale { flex-basis: 100%; }
@@ -1647,4 +1647,4 @@ body.ex-test .gl-shade-x { position: absolute; top: 5px; right: 5px; width: 18px
 .tr-legend .tr-seg button { padding: 2px 8px; }
 .tr-legend .tr-sub { max-width: 360px; }
 /* both keys at once: the trade key leaves room for the colour key on its right */
-body.ex-test .gl-wrap:has(.gl-shade:not([hidden])) .tr-legend { max-width: calc(100% - 260px); }
+body.ex-test .gl-wrap:has(.gl-shade:not([hidden])) .tr-legend { max-width: calc(100% - 230px); }
