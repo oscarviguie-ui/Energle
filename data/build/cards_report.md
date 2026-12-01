@@ -9,7 +9,7 @@ Published: **yes**
 - factbook: {'countries': 123, 'updated': '2026-11-26'}
 - opec: {'countries': 58, 'updated': '2026-10-30', 'year': 2025}
 - entsoe: {'countries': 36, 'updated': '2026-11-02', 'year': 2025}
-- baci: {'countries': 171, 'release': 'BACI_HS22_V202601.zip', 'updated': '2026-11-27', 'year': 2024}
+- baci: {'release': 'BACI_HS22_V202601.zip', 'year': 2024, 'updated': '2026-12-01', 'countries': 171}
 - usgs: {'countries': 42, 'release': 2026, 'updated': '2026-10-29'}
 - power: {'countries': 173, 'updated': '2026-10-29'}
 - elevation: {'countries': 173, 'updated': '2026-10-29'}
@@ -38,5 +38,10 @@ No shop (fewer than 3 cards): PRK, TWN, XKX
 ## Log
 
 ```
-  trade: 183 partner tonnages off the typical price per boe, recomputed from their value (e.g. AFG refined at $24.5, DZA refined at $322.3, DZA refined at $304.4, AGO refined at $5479.5, AGO refined at $304.4, AGO refined at $309.1)
+== baci
+  baci: downloading https://www.cepii.fr/DATA_DOWNLOAD/baci/data/BACI_HS22_V202601.zip
+  baci BACI_HS22_Y2024_V202601.csv: 15253 fuel rows for 2024
+  baci: trade for 171 countries
+  -> 171 countries
+  trade: 356 partner tonnages off the typical price per boe, recomputed from their value (e.g. AFG refined at $24.5, DZA refined at $322.3, DZA refined at $304.4, AGO refined at $5479.5, AGO refined at $304.4, AGO refined at $309.1)
 ```
