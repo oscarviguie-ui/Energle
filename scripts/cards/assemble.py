@@ -124,6 +124,30 @@ def build(raw, game, log=print):
             if x and x.get('value'):
                 merged[iso] = x
         RES[f] = {iso: dict(merged[iso], rank=i + 1) for i, iso in enumerate(sorted(merged, key=lambda k: -merged[k]['value']))}
+    # tonnages that can't be right: a country's customs may report a quantity many times too big or small (Thailand's
+    # crude from the UAE came out at $13 a barrel). Each fuel's typical price per boe, over every partner row with both
+    # figures; a row more than 2.5 times off it gets its boe/d from its dollar value at that typical price instead
+    import statistics
+    PRICE = {}
+    for bb in data['baci'].values():
+        for sd in ('imports', 'exports'):
+            for pp in ((bb or {}).get(sd) or {}).get('partners', []):
+                for f, v in (pp.get('vol') or {}).items():
+                    usd = (pp.get('fuels') or {}).get(f)
+                    if usd and v and usd >= 0.05 and v >= 1:
+                        PRICE.setdefault(f, []).append(usd * 1e9 / (v * 1e3 * 365))
+    PRICE = {f: statistics.median(v) for f, v in PRICE.items() if len(v) >= 20}
+    fixed = []
+
+    def vol_ok(iso, f, usd, v):
+        pm = PRICE.get(f)
+        if not pm or not usd or not v:
+            return v
+        pr = usd * 1e9 / (v * 1e3 * 365)
+        if pm / 2.5 <= pr <= pm * 2.5:
+            return v
+        fixed.append((iso, f, round(pr, 1)))
+        return usd * 1e9 / (pm * 365) / 1e3
     out, why = {}, {}
     for iso, gname in countries.items():
         w, pw, el = data['wdi'].get(iso, {}), data['power'].get(iso, {}), data['elevation'].get(iso)
@@ -191,7 +215,7 @@ def build(raw, game, log=print):
                     if not fuels:
                         continue
                     a2 = 'OTHER' if p['iso3'] == 'OTHER' else (iso2.get(p['iso3'], '').upper() or 'OTHER')
-                    vol = {f: r(v, 2) for f, v in (p.get('vol') or {}).items() if f in fuels and v >= 0.005}   # thousand boe a day
+                    vol = {f: r(vol_ok(iso, f, p['fuels'].get(f), v), 2) for f, v in (p.get('vol') or {}).items() if f in fuels and v >= 0.005}   # thousand boe a day
                     row = [a2, 'Others' if p['iso3'] == 'OTHER' else _name(p['iso3'], countries), fuels, vol]
                     if p['iso3'] == 'OTHER' and p.get('top'):     # the biggest partners inside "Others", for its hover box
                         row.append({'n': p.get('n'), 'top': [[_name(i, countries), v, b] for i, v, b in p['top'] if v and v >= 0.005]})
@@ -273,6 +297,8 @@ def build(raw, game, log=print):
         why[iso] = missing
     world = {s: (raw.get(s) or {}).get('meta', {}).get('world') for s in ('wdi', 'power', 'elevation')}
     world['cards'] = card_world(out, world.get('wdi') or {})
+    if fixed:
+        log("  trade: %d partner tonnages off the typical price per boe, recomputed from their value (e.g. %s)" % (len(fixed), ", ".join("%s %s at $%s" % x for x in fixed[:6])))
     return out, why, world
 
 

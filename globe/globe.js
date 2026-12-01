@@ -1566,7 +1566,7 @@ function globeShade(src) {
   const n = sh.filter(x => x[1] > 0.005).length;
   if (key) {
     key.innerHTML = '<span class="gl-shade-name"><span class="gl-shade-sw" style="background:' + col + '"></span>' + escHtml(src) + '</span>'
-      + '<span class="gl-shade-txt">share of each country’s generation · ' + n + ' countries</span>'
+      + (window.ENERGLE_TEST ? '<span class="gl-shade-txt" title="Share of each country’s electricity generation · ' + n + ' countries">of generation</span>' : '<span class="gl-shade-txt">share of each country’s generation · ' + n + ' countries</span>')
       + '<span class="gl-shade-scale"><small>0%</small><span class="gl-shade-bar" style="background:linear-gradient(90deg,#f6efe0,' + col + ')"></span><small>' + Math.round(max * 100) + '%</small></span>'
       + '<button type="button" class="gl-shade-x" aria-label="Stop colouring the map">×</button>';
     key.querySelector('.gl-shade-x').addEventListener('click', () => { lockedSource = null; focusSource(null); });
@@ -3078,7 +3078,7 @@ function ucShadeMap(kind, i) {
   if (mh) mh.hidden = true;
   if (key) {
     key.innerHTML = '<span class="gl-shade-name"><span class="gl-shade-sw" style="background:' + part.c + '"></span>' + escHtml(part.k) + '</span>'
-      + '<span class="gl-shade-txt">share of each country’s final energy · ' + sh.filter(x => x[1] > 0.005).length + ' countries</span>'
+      + '<span class="gl-shade-txt" title="Share of each country’s final energy · ' + sh.filter(x => x[1] > 0.005).length + ' countries">of final energy</span>'
       + '<span class="gl-shade-scale"><small>0%</small><span class="gl-shade-bar" style="background:linear-gradient(90deg,#f6efe0,' + part.c + ')"></span><small>' + Math.round(max * 100) + '%</small></span>'
       + '<button type="button" class="gl-shade-x" aria-label="Stop colouring the map">×</button>';
     key.querySelector('.gl-shade-x').addEventListener('click', () => ucShadeMap(null));
@@ -3646,11 +3646,13 @@ function trFlows() {
   if (rid && rid !== 'all') {
     const g = groupOf(rid), mem = COUNTRIES.filter(g.test), inG = new Set(mem.map(m => m.iso3));
     let inside = 0, year = null;
+    // each flow once: what members buy (from anyone, members included, as the buyer reports it), and what they sell
+    // outside (as the seller reports it; sales to other members are already in their purchases)
     mem.forEach(m => ['in', 'out'].forEach(sd => {
       if (TR.side !== sd && TR.side !== 'both') return;
       const r = trRows(m, sd); if (!r) return; year = year || r.year;
       r.rows.forEach(row => { const p = trA2(row[0]); if (p && inG.has(p.iso3) && sd === 'in') inside += Object.entries(row[col] || {}).reduce((a, [f, v]) => a + (!only || only.has(f) ? v : 0), 0); });
-      rowFlows(m, sd, p => !inG.has(p.iso3));
+      rowFlows(m, sd, p => sd === 'in' || TR.side === 'out' || !inG.has(p.iso3));
     }));
     return { kind: 'group', title: g.name || (globeAggregate(rid) || {}).name || 'Group', year, flows: trPick(out, mem), home: mem, inside };
   }
@@ -3866,7 +3868,7 @@ function trLegend(F) {
   const what = TR.kind === 'power' ? 'electricity' : 'fuel';
   const sub = F.kind === 'world' ? 'The ' + TR_PER_REGION + ' biggest ' + (TR.kind === 'power' ? 'power lines' : 'fuel flows') + ' into each continent, as each buyer reports them'
     : F.kind === 'group' && F.within ? (F.flows.length ? 'The ' + TR_PER_REGION + ' biggest lines between its members · ' + trFmt(F.inside) + ' in all' : 'No power lines between its members') + (F.border ? ' · ' + trFmt(F.border) + ' across its border' : '')
-    : F.kind === 'group' ? (F.flows.length ? 'The ' + TR_PER_REGION + ' biggest flows across its border' : 'No ' + what + ' trade across its border') + (F.inside ? ' · ' + trFmt(F.inside) + (TR.kind === 'power' ? ' traded between members' : ' bought from each other') : '')
+    : F.kind === 'group' ? (F.flows.length ? 'The ' + TR_PER_REGION + ' biggest flows of its members' : 'No ' + what + ' trade across its border') + (F.inside ? ' · ' + trFmt(F.inside) + (TR.kind === 'power' ? ' traded between members' : ' between members') : '')
     : (TR.kind === 'power' ? (TR.side === 'in' ? 'Imports ' : TR.side === 'out' ? 'Exports ' : 'Trades ') : (TR.side === 'in' ? 'Buys ' : TR.side === 'out' ? 'Sells ' : 'Trades ')) + trFmt(sum) + ' with ' + new Set(F.flows.map(f => f.from === GLOBE_SEL ? f.to : f.from)).size + ' partners shown';
   const kseg = (k, l) => '<button type="button" data-tr-kind="' + k + '" aria-pressed="' + (TR.kind === k) + '">' + l + '</button>';
   const bt = document.getElementById('ex-trade'); if (bt && bt.dataset.kind !== TR.kind) { bt.dataset.kind = TR.kind; bt.querySelector('.tr-ico').outerHTML = trIcon(); }
