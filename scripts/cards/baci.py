@@ -132,9 +132,12 @@ def summarise(rows, codes, year, countries):
             partners.append({'iso3': 'OTHER', 'total': round(float(tail['total'].sum()) / 1e6, 2),
                              'fuels': {f: round(float(t[f]) / 1e6, 2) for f in FUEL if f in t and t[f] > 0},
                              'vol': vols(vol.loc[tail.index].sum(min_count=1)),
-                             # who is inside "Others": how many partners, and the biggest few ($ bn, thousand boe/d)
+                             # who is inside "Others": how many partners, and the biggest few ($ bn, thousand boe/d), each
+                             # with its own fuel split {fuel: [$ bn, thousand boe/d]} (not on the card; the map colours them)
                              'n': int(len(tail)),
-                             'top': [[p, round(float(row['total']) / 1e6, 2), round(float(tv[p]) * KBD, 2) if pd.notna(tv[p]) else None]
+                             'top': [[p, round(float(row['total']) / 1e6, 2), round(float(tv[p]) * KBD, 2) if pd.notna(tv[p]) else None,
+                                      {f: [round(float(row[f]) / 1e6, 3), round(float(vol.loc[p, f]) * KBD, 2) if pd.notna(vol.loc[p, f]) else None]
+                                       for f in FUEL if f in row and row[f] > 0}]
                                      for p, row in tail.iloc[:6].iterrows()]})
         by_fuel = df.groupby('fuel')['v'].sum()
         known = float(df.loc[df['boe'].notna(), 'v'].sum())

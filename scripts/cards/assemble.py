@@ -218,7 +218,17 @@ def build(raw, game, log=print):
                     vol = {f: r(vol_ok(iso, f, p['fuels'].get(f), v), 2) for f, v in (p.get('vol') or {}).items() if f in fuels and v >= 0.005}   # thousand boe a day
                     row = [a2, 'Others' if p['iso3'] == 'OTHER' else _name(p['iso3'], countries), fuels, vol]
                     if p['iso3'] == 'OTHER' and p.get('top'):     # the biggest partners inside "Others", for its hover box
-                        row.append({'n': p.get('n'), 'top': [[_name(i, countries), v, b] for i, v, b in p['top'] if v and v >= 0.005]})
+                        top = []
+                        for t in p['top']:
+                            i, v, b = t[:3]
+                            if not (v and v >= 0.005):
+                                continue
+                            sp = {f: [r(u, 3), r(vol_ok(iso, f, u, k), 2) if k is not None else None]
+                                  for f, (u, k) in (t[3] if len(t) > 3 else {}).items() if f in FUELS and u >= 0.0005}
+                            if sp and all(x[1] is not None for x in sp.values()):
+                                b = r(sum(x[1] for x in sp.values()), 2)      # its volume: the sum of its fuels, each price-checked
+                            top.append([_name(i, countries), v, b] + ([sp] if sp else []))
+                        row.append({'n': p.get('n'), 'top': top})
                     rows.append(row)
                 return rows
             IN, OUT = side(imp), side(exp)

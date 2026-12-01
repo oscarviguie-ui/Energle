@@ -3631,9 +3631,12 @@ function trFlows() {
   const rowFlows = (c, side, keep) => {
     const r = trRows(c, side); if (!r) return null;
     r.rows.forEach(row => {
-      if (row[0] === 'OTHER') {           // its biggest members, fuel unknown
+      if (row[0] === 'OTHER') {           // its biggest members: by fuel when the data has the split, else "fuel not split"
         const o = row[4]; if (!o || !o.top) return;
-        o.top.forEach(t => { const p = trName(t[0]), v = TR.unit === 'usd' ? t[1] : t[2]; if (p && keep(p)) side === 'in' ? add(p, c, 'other', v) : add(c, p, 'other', v); });
+        o.top.forEach(t => { const p = trName(t[0]); if (!p || !keep(p)) return;
+          const put = (f, v) => side === 'in' ? add(p, c, f, v) : add(c, p, f, v);
+          if (t[3]) Object.entries(t[3]).forEach(([f, x]) => put(f, TR.unit === 'usd' ? x[0] : x[1]));
+          else put('other', TR.unit === 'usd' ? t[1] : t[2]); });
         return;
       }
       const p = trA2(row[0]); if (!p || !keep(p)) return;
@@ -3914,13 +3917,15 @@ if (typeof window !== 'undefined') document.addEventListener('DOMContentLoaded',
 });
 function trSet(on, fit) { TR.on = !!on; if (!on) { TR.fuel = null; TR.peek = null; } TR.k = (trS() ? trS().iso3 : '') + '|' + trR() + '|' + (document.body.classList.contains('at-globe') ? 1 : 0); const b = document.getElementById('ex-trade'); if (b) b.setAttribute('aria-pressed', String(TR.on && !TR.auto)); document.body.classList.toggle('tr-on', TR.on); trDraw(fit); }
 if (window.ENERGLE_TEST && globeOn()) document.addEventListener('DOMContentLoaded', () => {
+  // Explore's map area is rebuilt each time it opens: put the button back whenever it is missing
   const addBtn = () => {
-    const wrap = document.querySelector('.gl-wrap'); if (!wrap) return setTimeout(addBtn, 500);
+    const wrap = document.querySelector('.gl-wrap'); if (!wrap) return;
     if (document.getElementById('ex-trade')) return;
     wrap.insertAdjacentHTML('beforeend', '<button type="button" class="ex-trade" id="ex-trade" aria-pressed="false">' + trIcon() + '<span>Trade flows</span></button>');
     document.getElementById('ex-trade').addEventListener('click', () => { const on = !(TR.on && !TR.auto); TR.auto = false; trSet(on, true); });
   };
-  addBtn();
+  addBtn(); setInterval(() => { addBtn(); const b = document.getElementById('ex-trade');
+    if (b) { b.setAttribute('aria-pressed', String(TR.on && !TR.auto && !TR_DAILY)); if (b.dataset.kind !== TR.kind) { b.dataset.kind = TR.kind; b.querySelector('.tr-ico').outerHTML = trIcon(); } } }, 400);
   // hovering a fuel in the key: only that fuel, for as long as the pointer stays
   document.addEventListener('mouseover', e => { const fk = e.target.closest && e.target.closest('#tr-legend [data-tr-fuel]'); if (!fk || TR_TOUCH() || TR.peek === fk.dataset.trFuel) return; TR.peek = fk.dataset.trFuel; trDraw(false); trEcho(TR.peek); });
   document.addEventListener('mouseout', e => { const fk = e.target.closest && e.target.closest('#tr-legend [data-tr-fuel]'); if (!fk || !TR.peek || (e.relatedTarget && fk.contains(e.relatedTarget))) return; TR.peek = null; trDraw(false); trEcho(TR.fuel ? TR.fuel[0] : null); });
