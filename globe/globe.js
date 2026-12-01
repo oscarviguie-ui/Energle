@@ -3592,6 +3592,8 @@ document.addEventListener('DOMContentLoaded', () => {   // (live since 30 Nov)
 const TR_TOP = 30;   // a group or the world: its 30 biggest flows
 const TR = { on: false, kind: 'fuel', side: 'in', unit: 'usd', tip: false, raf: 0, font: null, k: '' };   // kind: 'fuel' or 'power'
 const TR_FUEL = { crude: ['Crude oil', '#6b4a2b'], refined: ['Refined products', '#b07a3c'], gas: ['Pipeline gas', '#d9773f'], lng: ['LNG', '#3f86b8'], coal: ['Coal', '#4a4a4a'], other: ['Fuel not split', '#a39f95'], power: ['Electricity', '#3d7be0'] };
+// arc width in px: the flow's own (1.4 to 21.4, nearly in proportion to it), a little thicker as the map zooms in
+const TR_W = k => ['interpolate', ['linear'], ['zoom'], 0, ['*', ['get', 'w'], 0.85 * k], 2, ['*', ['get', 'w'], 1.15 * k], 4, ['*', ['get', 'w'], 1.5 * k], 6, ['*', ['get', 'w'], 1.9 * k]];
 let TR_A2 = null;
 function trA2(a2) {
   if (!TR_A2) { TR_A2 = {}; COUNTRIES.forEach(c => { const k = ISO3_TO_ISO2[c.iso3]; if (k) TR_A2[k.toUpperCase()] = c; }); }
@@ -3690,9 +3692,9 @@ async function trDraw(fit) {
     map.addSource('tr', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addSource('tr-pts', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addLayer({ id: 'tr-arcs', type: 'line', source: 'tr', layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': ['get', 'v'] },
-      paint: { 'line-color': ['get', 'c'], 'line-width': ['get', 'w'], 'line-opacity': ['interpolate', ['linear'], ['get', 'w'], 0.8, 0.5, 4, 0.75, 13.8, 0.85] } }, before);
-    map.addLayer({ id: 'tr-flow', type: 'line', source: 'tr', filter: ['>=', ['get', 'w'], 3], layout: { 'line-cap': 'butt', 'line-join': 'round' },   // dashes on the bigger arcs only
-      paint: { 'line-color': '#ffffff', 'line-width': ['max', 1, ['*', ['get', 'w'], 0.3]], 'line-opacity': 0.7, 'line-dasharray': [0, 4, 3] } }, before);
+      paint: { 'line-color': ['get', 'c'], 'line-width': TR_W(1), 'line-opacity': ['interpolate', ['linear'], ['get', 'w'], 1.4, 0.55, 5, 0.75, 21.4, 0.85] } }, before);
+    map.addLayer({ id: 'tr-flow', type: 'line', source: 'tr', filter: ['>=', ['get', 'w'], 4], layout: { 'line-cap': 'butt', 'line-join': 'round' },   // dashes on the bigger arcs only
+      paint: { 'line-color': '#ffffff', 'line-width': TR_W(0.3), 'line-opacity': 0.7, 'line-dasharray': [0, 4, 3] } }, before);
     map.addLayer({ id: 'tr-dots', type: 'circle', source: 'tr-pts', paint: { 'circle-radius': ['get', 'r'], 'circle-color': ['case', ['get', 'home'], '#1a1a1a', '#ffffff'],
       'circle-stroke-color': ['case', ['get', 'home'], '#ffffff', '#1a1a1a'], 'circle-stroke-width': 1.5 } }, before);
     if (TR.font) map.addLayer({ id: 'tr-labels', type: 'symbol', source: 'tr-pts', filter: ['get', 'lab'],
@@ -3713,7 +3715,7 @@ async function trDraw(fit) {
   byPair.forEach(list => list.sort((a, b) => b.v - a.v).forEach((f, i) => {
     const partner = F.kind === 'country' ? (f.from === GLOBE_SEL ? f.to : f.from) : (F.kind === 'group' ? (F.home.includes(f.from) ? f.to : f.from) : f.from);
     feats.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: trArc(f.from, f.to, 0.12 + 0.07 * i) },
-      properties: { c: TR_FUEL[f.fuel] ? TR_FUEL[f.fuel][1] : '#888', w: +(0.8 + 13 * Math.pow(f.v / max, 0.9)).toFixed(2), v: f.v, fuel: f.fuel, from: f.from.name, to: f.to.name, partner: partner.iso3 } });
+      properties: { c: TR_FUEL[f.fuel] ? TR_FUEL[f.fuel][1] : '#888', w: +(1.4 + 20 * Math.pow(f.v / max, 0.9)).toFixed(2), v: f.v, fuel: f.fuel, from: f.from.name, to: f.to.name, partner: partner.iso3 } });
   }));
   // the places: the picked country (or the group's members) dark, partners white, sized by what passes through them
   const tot = new Map(); F.flows.forEach(f => [f.from, f.to].forEach(c => tot.set(c, (tot.get(c) || 0) + f.v)));
