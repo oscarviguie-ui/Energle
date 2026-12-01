@@ -3633,7 +3633,7 @@ function trFlows() {
     return { kind: 'group', title: g.name || (globeAggregate(rid) || {}).name || 'Group', year, flows: trTop(out, 40), home: mem, inside };
   }
   let year = null; COUNTRIES.forEach(c => { year = rowFlows(c, 'in', () => true) || year; });
-  return { kind: 'world', title: 'The world', year, flows: trTop(out, 30), home: [] };
+  return { kind: 'world', title: 'The world', year, flows: trTop(out.filter(f => f.fuel !== 'other'), 30), home: [] };   // ("Others" would count flows twice)
 }
 function trTop(flows, n) {        // the n biggest seller→buyer pairs, all their fuels kept
   const pair = new Map(); flows.forEach(f => { const k = f.from.iso3 + '>' + f.to.iso3; pair.set(k, (pair.get(k) || 0) + f.v); });
