@@ -3865,8 +3865,9 @@ if (window.ENERGLE_TEST && globeOn()) document.addEventListener('DOMContentLoade
   setInterval(() => { if (!TR.on) return; const k = (GLOBE_SEL ? GLOBE_SEL.iso3 : '') + '|' + GLOBE_REGION + '|' + (document.body.classList.contains('at-globe') ? 1 : 0);
     if (k !== TR.k) { TR.k = k; trDraw(true); } }, 300);
   const _tab = window.globeTab;
-  window.globeTab = function (t) { const r = _tab.apply(this, arguments);
-    const k = /Fuel trade/i.test(GLOBE_TAB_NAME) ? 'fuel' : /Electricity trade|Power trade/i.test(GLOBE_TAB_NAME) ? 'power' : null;
-    if (k && GLOBE_SEL && (!TR.on || TR.kind !== k)) { TR.kind = k; TR.side = 'both'; trSet(true, true); }
-    return r; };
+  const tradeTab = name => /Fuel trade/i.test(name || '') ? 'fuel' : /Electricity trade|Power trade/i.test(name || '') ? 'power' : null;
+  const fromTab = name => { const k = tradeTab(name); if (k && GLOBE_SEL && (!TR.on || TR.kind !== k)) { TR.kind = k; TR.side = 'both'; trSet(true, true); } };
+  window.globeTab = function (t) { const r = _tab.apply(this, arguments); fromTab(GLOBE_TAB_NAME); return r; };
+  // a tap on a trade tab itself (also the one already open, after the layer was closed): the same, Fuel or Power alike
+  document.addEventListener('click', e => { const tb = e.target.closest && e.target.closest('#gl-tabs .gl-tab'); if (tb) setTimeout(() => fromTab(tb.textContent), 0); });
 });
