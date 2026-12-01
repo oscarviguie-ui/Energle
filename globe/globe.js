@@ -3822,6 +3822,7 @@ function trLegend(F) {
     : F.kind === 'group' ? (F.flows.length ? 'The ' + trN() + ' biggest flows across its border' : 'No ' + what + ' trade across its border') + (F.inside ? ' · ' + trFmt(F.inside) + (TR.kind === 'power' ? ' traded between members' : ' bought from each other') : '')
     : (TR.kind === 'power' ? (TR.side === 'in' ? 'Imports ' : TR.side === 'out' ? 'Exports ' : 'Trades ') : (TR.side === 'in' ? 'Buys ' : TR.side === 'out' ? 'Sells ' : 'Trades ')) + trFmt(sum) + ' with ' + new Set(F.flows.map(f => f.from === GLOBE_SEL ? f.to : f.from)).size + ' partners shown';
   const kseg = (k, l) => '<button type="button" data-tr-kind="' + k + '" aria-pressed="' + (TR.kind === k) + '">' + l + '</button>';
+  const bt = document.getElementById('ex-trade'); if (bt && bt.dataset.kind !== TR.kind) { bt.dataset.kind = TR.kind; bt.querySelector('.tr-ico').outerHTML = trIcon(); }
   el.innerHTML = '<div class="tr-h"><span class="tr-seg tr-kind">' + kseg('fuel', 'Fuels') + kseg('power', 'Electricity') + '</span><span>' + escHtml(F.title) + (F.year ? ' · ' + F.year : '') + '</span>'
     + '<button type="button" class="tr-x" aria-label="Hide trade flows">×</button></div>'
     + '<div class="tr-sub">' + sub + '</div>'
@@ -3832,13 +3833,23 @@ function trLegend(F) {
         : '<span><i style="background:' + TR_FUEL.pin[1] + '"></i>Imports</span><span><i style="background:' + TR_FUEL.pout[1] + '"></i>Exports</span>')
       : fuels.map(k => '<span><i style="background:' + TR_FUEL[k][1] + '"></i>' + TR_FUEL[k][0] + '</span>').join('')) + '</div>';
 }
+// the button's picture is the layer in small: arcs of three sizes from a hub to partners, the biggest with its running
+// dashes, in the colours on the map (fuels, or electricity's imports and exports)
+function trIcon() {
+  const c = TR.kind === 'power' ? [TR_FUEL.pin[1], TR_FUEL.pout[1], TR_FUEL.pin[1]] : [TR_FUEL.crude[1], TR_FUEL.lng[1], TR_FUEL.gas[1]];
+  return '<svg class="tr-ico" viewBox="0 0 24 18" width="22" height="16" aria-hidden="true" fill="none" stroke-linecap="round">'
+    + '<path d="M4 14C7 5 14 2.6 20.5 3.5" stroke="' + c[0] + '" stroke-width="3.4"/><path d="M4 14C7 5 14 2.6 20.5 3.5" stroke="#fff" stroke-width="1.1" stroke-dasharray="1.6 2.2" class="tr-ico-run"/>'
+    + '<path d="M4 14C9 9.5 15 9 20.5 10" stroke="' + c[1] + '" stroke-width="2"/>'
+    + '<path d="M4 14C10 13.2 15 14.5 19.5 16.4" stroke="' + c[2] + '" stroke-width="1.2"/>'
+    + '<circle cx="20.5" cy="3.5" r="1.9" fill="#fff" stroke="#1a1a1a" stroke-width="1"/><circle cx="20.5" cy="10" r="1.6" fill="#fff" stroke="#1a1a1a" stroke-width="1"/>'
+    + '<circle cx="19.5" cy="16.4" r="1.3" fill="#fff" stroke="#1a1a1a" stroke-width="1"/><circle cx="4" cy="14" r="2.4" fill="currentColor" stroke="#fff" stroke-width="1"/></svg>';
+}
 function trSet(on, fit) { TR.on = !!on; TR.k = (GLOBE_SEL ? GLOBE_SEL.iso3 : '') + '|' + GLOBE_REGION + '|' + (document.body.classList.contains('at-globe') ? 1 : 0); const b = document.getElementById('ex-trade'); if (b) b.setAttribute('aria-pressed', String(TR.on)); document.body.classList.toggle('tr-on', TR.on); trDraw(fit); }
 if (window.ENERGLE_TEST && globeOn()) document.addEventListener('DOMContentLoaded', () => {
   const addBtn = () => {
     const wrap = document.querySelector('.gl-wrap'); if (!wrap) return setTimeout(addBtn, 500);
     if (document.getElementById('ex-trade')) return;
-    wrap.insertAdjacentHTML('beforeend', '<button type="button" class="ex-trade" id="ex-trade" aria-pressed="false">'
-      + '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 12.5C4 6 9 3.5 13.5 4.5"/><path d="M11 2.5l2.5 2-2 2.5"/><circle cx="2.5" cy="12.5" r="1.3" fill="currentColor" stroke="none"/></svg><span>Trade flows</span></button>');
+    wrap.insertAdjacentHTML('beforeend', '<button type="button" class="ex-trade" id="ex-trade" aria-pressed="false">' + trIcon() + '<span>Trade flows</span></button>');
     document.getElementById('ex-trade').addEventListener('click', () => trSet(!TR.on, true));
   };
   addBtn();

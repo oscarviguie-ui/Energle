@@ -1594,3 +1594,8 @@ body.ex-test.at-globe .ex-trade { display: inline-flex; }
 }
 .tr-taphint { margin-top: 5px; color: #9a9a96; font-size: .9em; }
 .tr-key .tr-grad-sw { width: 22px; background: linear-gradient(90deg, #3f3cbb, #e0218a); }
+/* the Trade flows button's picture: the hub takes the button's text colour; when the layer is on, its dashes run */
+.ex-trade .tr-ico { flex: none; margin: -2px 0; }
+@keyframes trIcoRun { to { stroke-dashoffset: -7.6; } }
+.ex-trade[aria-pressed="true"] .tr-ico-run { animation: trIcoRun 1.1s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .ex-trade .tr-ico-run { animation: none; } }
