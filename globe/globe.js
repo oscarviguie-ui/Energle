@@ -3592,8 +3592,9 @@ document.addEventListener('DOMContentLoaded', () => {   // (live since 30 Nov)
 // a group or the world: its biggest flows. Fuel routes cross the globe, so 40 of them; power lines are short, so 100
 // (with 30, nearly all were inside Europe)
 const trN = () => TR.kind === 'power' ? 100 : 40;
-const TR_PER_REGION = 20;   // the world's power lines: the 20 biggest in each continent
-const TR = { on: false, rank: 'flows', kind: 'fuel', side: 'in', unit: 'usd', tip: false, raf: 0, font: null, k: '' };   // kind: 'fuel' or 'power'
+const TR_PER_REGION = 20;   // the world: the 20 biggest arcs into each continent (fuels and power alike)
+const TR = { on: false, rank: 'flows', kind: 'fuel', side: 'both',   // a country: all its connections, both ways, unless filtered
+  unit: 'usd', tip: false, raf: 0, font: null, k: '' };   // kind: 'fuel' or 'power'
 const TR_FUEL = { crude: ['Crude oil', '#6b4a2b'], refined: ['Refined products', '#b07a3c'], gas: ['Pipeline gas', '#d9773f'], lng: ['LNG', '#3f86b8'], coal: ['Coal', '#4a4a4a'], other: ['Fuel not split', '#a39f95'], power: ['Electricity', '#3d7be0'], pin: ['Imports', '#e0218a'], pout: ['Exports', '#3f3cbb'] };
 // arc width in px: the flow's own (1.4 to 21.4, nearly in proportion to it), a little thicker as the map zooms in
 // (zoom has to be the outermost expression, so a margin goes inside each stop)
@@ -3643,10 +3644,10 @@ function trFlows() {
     return { kind: 'group', title: g.name || (globeAggregate(rid) || {}).name || 'Group', year, flows: trPick(out, mem), home: mem, inside };
   }
   let year = null; COUNTRIES.forEach(c => { year = rowFlows(c, 'in', () => true) || year; });
-  return { kind: 'world', title: 'The world', year, flows: trPick(out.filter(f => f.fuel !== 'other'), null), home: [] };   // ("Others" would count flows twice)
+  return { kind: 'world', title: 'The world', year, flows: trRegions(out.filter(f => f.fuel !== 'other')), home: [] };   // ("Others" would count flows twice)
 }
 // electricity: each country's neighbours, [a2, name, imports TWh, exports TWh] (ENTSO-E in Europe, EIA and BACI elsewhere)
-function trNB(c) { const e = CARDS_DATA && CARDS_DATA.countries && CARDS_DATA.countries[c.iso3] && CARDS_DATA.countries[c.iso3].elec; return e && e.NB ? e : null; }
+function trNB(c) { const e = CARDS_DATA && CARDS_DATA.countries && CARDS_DATA.countries[c.iso3] && CARDS_DATA.countries[c.iso3].elec; return e && e.NB ? (e.ALL ? Object.assign({}, e, { NB: e.ALL }) : e) : null; }   // ALL: every neighbour (the card shows six)
 function trPowerFlows() {
   const out = [], add = (from, to, v) => { if (from && to && from !== to && v > 0) out.push({ from, to, fuel: 'power', v }); };
   const sel = GLOBE_SEL, rid = GLOBE_REGION, want = sd => TR.side === sd || TR.side === 'both';
@@ -3666,12 +3667,14 @@ function trPowerFlows() {
   }
   let year = null;    // the world: each flow once, as its buyer reports it; the 20 biggest of each continent (by the buyer's)
   COUNTRIES.forEach(c => { const e = trNB(c); if (!e) return; year = year || e.year; e.NB.forEach(r => add(trA2(r[0]), c, r[2])); });
-  const by = new Map(); out.forEach(f => { const k = f.to.continent || '?'; (by.get(k) || by.set(k, []).get(k)).push(f); });
-  const flows = [...by.values()].flatMap(l => l.sort((a, b) => b.v - a.v).slice(0, TR_PER_REGION));
-  return { kind: 'world', title: 'The world', year, flows, home: [], regions: by.size };
+  return { kind: 'world', title: 'The world', year, flows: trRegions(out), home: [] };
 }
 // a group or the world: either its 30 biggest flows, or every flow among its 30 biggest trading countries (for a group:
 // with its 30 biggest partners outside)
+function trRegions(flows) {      // the world: each continent's 20 biggest arcs, by the buyer's continent
+  const by = new Map(); flows.forEach(f => { const k = f.to.continent || '?'; (by.get(k) || by.set(k, []).get(k)).push(f); });
+  return [...by.values()].flatMap(l => l.sort((a, b) => b.v - a.v).slice(0, TR_PER_REGION));
+}
 function trPick(flows, home) {
   if (TR.rank !== 'countries') return trTop(flows, trN());
   const mem = home ? new Set(home.map(c => c.iso3)) : null, tot = new Map();
@@ -3818,7 +3821,7 @@ function trLegend(F) {
   const sum = F.flows.reduce((a, f) => a + f.v, 0), fuels = [...new Set(F.flows.map(f => f.fuel))];
   const seg = (k, l) => '<button type="button" data-tr-side="' + k + '" aria-pressed="' + (TR.side === k) + '">' + l + '</button>';
   const what = TR.kind === 'power' ? 'electricity' : 'fuel';
-  const sub = F.kind === 'world' ? (TR.kind === 'power' ? 'The ' + TR_PER_REGION + ' biggest power lines of each continent' : 'The ' + trN() + ' biggest fuel routes') + ', as each buyer reports them'
+  const sub = F.kind === 'world' ? 'The ' + TR_PER_REGION + ' biggest ' + (TR.kind === 'power' ? 'power lines' : 'fuel flows') + ' into each continent, as each buyer reports them'
     : F.kind === 'group' ? (F.flows.length ? 'The ' + trN() + ' biggest flows across its border' : 'No ' + what + ' trade across its border') + (F.inside ? ' · ' + trFmt(F.inside) + (TR.kind === 'power' ? ' traded between members' : ' bought from each other') : '')
     : (TR.kind === 'power' ? (TR.side === 'in' ? 'Imports ' : TR.side === 'out' ? 'Exports ' : 'Trades ') : (TR.side === 'in' ? 'Buys ' : TR.side === 'out' ? 'Sells ' : 'Trades ')) + trFmt(sum) + ' with ' + new Set(F.flows.map(f => f.from === GLOBE_SEL ? f.to : f.from)).size + ' partners shown';
   const kseg = (k, l) => '<button type="button" data-tr-kind="' + k + '" aria-pressed="' + (TR.kind === k) + '">' + l + '</button>';
@@ -3866,7 +3869,7 @@ if (window.ENERGLE_TEST && globeOn()) document.addEventListener('DOMContentLoade
     if (k !== TR.k) { TR.k = k; trDraw(true); } }, 300);
   const _tab = window.globeTab;
   const tradeTab = name => /Fuel trade/i.test(name || '') ? 'fuel' : /Electricity trade|Power trade/i.test(name || '') ? 'power' : null;
-  const fromTab = name => { const k = tradeTab(name); if (k && GLOBE_SEL && (!TR.on || TR.kind !== k)) { TR.kind = k; TR.side = 'both'; trSet(true, true); } };
+  const fromTab = name => { const k = tradeTab(name); if (k && GLOBE_SEL && (!TR.on || TR.kind !== k || TR.side !== 'both')) { TR.kind = k; TR.side = 'both'; trSet(true, true); } };
   window.globeTab = function (t) { const r = _tab.apply(this, arguments); fromTab(GLOBE_TAB_NAME); return r; };
   // a tap on a trade tab itself (also the one already open, after the layer was closed): the same, Fuel or Power alike
   document.addEventListener('click', e => { const tb = e.target.closest && e.target.closest('#gl-tabs .gl-tab'); if (tb) setTimeout(() => fromTab(tb.textContent), 0); });
