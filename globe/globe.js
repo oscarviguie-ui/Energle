@@ -3589,7 +3589,9 @@ document.addEventListener('DOMContentLoaded', () => {   // (live since 30 Nov)
 //  "Fuel trade" beside "Enlarge map" switches it on; so does opening a country's Fuel trade tab. Hover an arc for its
 //  figures; click one to go to that partner.
 // ============================================================
-const TR_TOP = 30;   // a group or the world: its 30 biggest flows
+// a group or the world: its biggest flows. Fuel routes cross the globe, so 40 of them; power lines are short, so 100
+// (with 30, nearly all were inside Europe)
+const trN = () => TR.kind === 'power' ? 100 : 40;
 const TR = { on: false, rank: 'flows', kind: 'fuel', side: 'in', unit: 'usd', tip: false, raf: 0, font: null, k: '' };   // kind: 'fuel' or 'power'
 const TR_FUEL = { crude: ['Crude oil', '#6b4a2b'], refined: ['Refined products', '#b07a3c'], gas: ['Pipeline gas', '#d9773f'], lng: ['LNG', '#3f86b8'], coal: ['Coal', '#4a4a4a'], other: ['Fuel not split', '#a39f95'], power: ['Electricity', '#3d7be0'] };
 // arc width in px: the flow's own (1.4 to 21.4, nearly in proportion to it), a little thicker as the map zooms in
@@ -3668,10 +3670,10 @@ function trPowerFlows() {
 // a group or the world: either its 30 biggest flows, or every flow among its 30 biggest trading countries (for a group:
 // with its 30 biggest partners outside)
 function trPick(flows, home) {
-  if (TR.rank !== 'countries') return trTop(flows, TR_TOP);
+  if (TR.rank !== 'countries') return trTop(flows, trN());
   const mem = home ? new Set(home.map(c => c.iso3)) : null, tot = new Map();
   flows.forEach(f => [f.from, f.to].forEach(c => { if (!mem || !mem.has(c.iso3)) tot.set(c.iso3, (tot.get(c.iso3) || 0) + f.v); }));
-  const top = new Set([...tot.entries()].sort((a, b) => b[1] - a[1]).slice(0, TR_TOP).map(e => e[0]));
+  const top = new Set([...tot.entries()].sort((a, b) => b[1] - a[1]).slice(0, trN()).map(e => e[0]));
   return mem ? flows.filter(f => top.has(mem.has(f.from.iso3) ? f.to.iso3 : f.from.iso3))
              : flows.filter(f => top.has(f.from.iso3) && top.has(f.to.iso3));
 }
@@ -3743,7 +3745,7 @@ async function trDraw(fit) {
   const ranked = [...tot.entries()].sort((a, b) => b[1] - a[1]);
   const pts = ranked.map(([c, v], i) => { const home = F.home.includes(c);
     return { type: 'Feature', geometry: { type: 'Point', coordinates: [c.lng, c.lat] },
-      properties: { r: +(home && F.kind === 'country' ? 6 : 2.5 + 6 * Math.sqrt(v / tmax)).toFixed(1), home, rank: home ? -1 : i, lab: (F.kind === 'country' && home) || i < (F.kind === 'country' ? 10 : 14) ? c.name + (home && F.kind === 'country' ? '' : ' · ' + trFmt(v)) : '' } }; });
+      properties: { r: +(home && F.kind === 'country' ? 6 : F.kind !== 'country' && TR.kind === 'power' ? 1.8 + 3 * Math.sqrt(v / tmax) : 2.5 + 6 * Math.sqrt(v / tmax)).toFixed(1), home, rank: home ? -1 : i, lab: (F.kind === 'country' && home) || i < (F.kind === 'country' ? 10 : 14) ? c.name + (home && F.kind === 'country' ? '' : ' · ' + trFmt(v)) : '' } }; });
   map.getSource('tr').setData({ type: 'FeatureCollection', features: feats }); TR.feats = feats;
   map.getSource('tr-pts').setData({ type: 'FeatureCollection', features: pts });
   trLegend(F);
@@ -3752,10 +3754,18 @@ async function trDraw(fit) {
 }
 function trFit(F) {
   const map = GLOBE; if (!map || !F.flows.length) return;
-  if (F.kind === 'world') return map.easeTo({ center: TR.kind === 'power' ? [0, 42] : [65, 30], zoom: map.getContainer().clientWidth < 600 ? 0.6 : 1.1, duration: 900 });
-  const pts = F.flows.flatMap(f => [f.from, f.to]), lngs = pts.map(c => c.lng), lats = pts.map(c => c.lat);
-  const ref = F.home[0] || pts[0]; const un = lngs.map(l => { let d = l - ref.lng; while (d > 180) d -= 360; while (d < -180) d += 360; return ref.lng + d; });
-  try { map.fitBounds([[Math.min(...un), Math.max(-60, Math.min(...lats))], [Math.max(...un), Math.min(75, Math.max(...lats))]], { padding: 60, maxZoom: 3.2, duration: 900 }); } catch (e) {}
+  const w = map.getContainer().clientWidth, small = Math.max(0, Math.log2(640 / Math.max(320, w)));   // a narrow map zooms out a little more
+  if (F.kind === 'world') return map.easeTo({ center: TR.kind === 'power' ? [25, 38] : [65, 30], zoom: (TR.kind === 'power' ? 1.6 : 1.3) - small, duration: 900 });
+  if (F.kind !== 'country') return;           // a group: Explore has already framed it
+  const c = F.home[0], rad = Math.PI / 180;
+  // far enough for the partners that carry 85% of the trade (one small, distant partner doesn't pull the view out)
+  const d = F.flows.map(f => { const o = f.from === c ? f.to : f.from;
+    return [Math.acos(Math.min(1, Math.sin(c.lat * rad) * Math.sin(o.lat * rad) + Math.cos(c.lat * rad) * Math.cos(o.lat * rad) * Math.cos((o.lng - c.lng) * rad))) / rad, f.v]; }).sort((a, b) => a[0] - b[0]);
+  const all = d.reduce((a, x) => a + x[1], 0); let acc = 0, far = 0;
+  for (const [km, v] of d) { far = km; acc += v; if (acc >= 0.85 * all) break; }
+  // 8° away: zoom 4 · 16°: 3 · 32°: 2 · 64° or more: about 1.1 (a whole hemisphere)
+  const zoom = Math.max(1.1, Math.min(4, 4 - Math.log2(Math.max(8, far) / 8))) - small;
+  map.easeTo({ center: [c.lng, c.lat], zoom, duration: 900 });
 }
 // the dashes run from seller to buyer (MapLibre's own "ant path" steps)
 const TR_DASH = [[0, 4, 3], [0.5, 4, 2.5], [1, 4, 2], [1.5, 4, 1.5], [2, 4, 1], [2.5, 4, 0.5], [3, 4, 0], [0, 0.5, 3, 3.5], [0, 1, 3, 3], [0, 1.5, 3, 2.5], [0, 2, 3, 2], [0, 2.5, 3, 1.5], [0, 3, 3, 1], [0, 3.5, 3, 0.5]];
@@ -3799,14 +3809,14 @@ function trLegend(F) {
   const sum = F.flows.reduce((a, f) => a + f.v, 0), fuels = [...new Set(F.flows.map(f => f.fuel))];
   const seg = (k, l) => '<button type="button" data-tr-side="' + k + '" aria-pressed="' + (TR.side === k) + '">' + l + '</button>';
   const what = TR.kind === 'power' ? 'electricity' : 'fuel';
-  const sub = F.kind === 'world' ? (TR.rank === 'countries' ? 'Every flow between the ' + TR_TOP + ' biggest traders (' + F.flows.length + ' arcs)' : 'The ' + TR_TOP + ' biggest ' + (TR.kind === 'power' ? 'cross-border power flows' : 'flows')) + ', as each buyer reports them'
-    : F.kind === 'group' ? (F.flows.length ? (TR.rank === 'countries' ? 'All its flows with its ' + TR_TOP + ' biggest partners outside' : 'The ' + TR_TOP + ' biggest flows across its border') : 'No ' + what + ' trade across its border') + (F.inside ? ' · ' + trFmt(F.inside) + (TR.kind === 'power' ? ' traded between members' : ' bought from each other') : '')
+  const sub = F.kind === 'world' ? 'The ' + trN() + ' biggest ' + (TR.kind === 'power' ? 'cross-border power flows' : 'fuel routes') + ', as each buyer reports them'
+    : F.kind === 'group' ? (F.flows.length ? 'The ' + trN() + ' biggest flows across its border' : 'No ' + what + ' trade across its border') + (F.inside ? ' · ' + trFmt(F.inside) + (TR.kind === 'power' ? ' traded between members' : ' bought from each other') : '')
     : (TR.kind === 'power' ? (TR.side === 'in' ? 'Imports ' : TR.side === 'out' ? 'Exports ' : 'Trades ') : (TR.side === 'in' ? 'Buys ' : TR.side === 'out' ? 'Sells ' : 'Trades ')) + trFmt(sum) + ' with ' + new Set(F.flows.map(f => f.from === GLOBE_SEL ? f.to : f.from)).size + ' partners shown';
   const kseg = (k, l) => '<button type="button" data-tr-kind="' + k + '" aria-pressed="' + (TR.kind === k) + '">' + l + '</button>';
   el.innerHTML = '<div class="tr-h"><span class="tr-seg tr-kind">' + kseg('fuel', 'Fuels') + kseg('power', 'Electricity') + '</span><span>' + escHtml(F.title) + (F.year ? ' · ' + F.year : '') + '</span>'
     + '<button type="button" class="tr-x" aria-label="Hide trade flows">×</button></div>'
     + '<div class="tr-sub">' + sub + '</div>'
-    + '<div class="tr-ctl">' + (F.kind !== 'country' ? '<span class="tr-seg">' + ['flows', 'countries'].map(r => '<button type="button" data-tr-rank="' + r + '" aria-pressed="' + (TR.rank === r) + '">Top ' + TR_TOP + ' ' + r + '</button>').join('') + '</span>' : '') + (F.kind !== 'world' ? '<span class="tr-seg">' + seg('in', TR.kind === 'power' ? 'Imports' : 'Buys') + seg('out', TR.kind === 'power' ? 'Exports' : 'Sells') + seg('both', 'Both') + '</span>' : '')
+    + '<div class="tr-ctl">' + (F.kind !== 'world' ? '<span class="tr-seg">' + seg('in', TR.kind === 'power' ? 'Imports' : 'Buys') + seg('out', TR.kind === 'power' ? 'Exports' : 'Sells') + seg('both', 'Both') + '</span>' : '')
     + (TR.kind === 'power' ? '<span class="tr-unit">TWh a year · both directions</span>' : '<span class="tr-seg">' + ['usd', 'boe'].map(u => '<button type="button" data-tr-unit="' + u + '" aria-pressed="' + (TR.unit === u) + '">' + (u === 'usd' ? '$' : 'boe/d') + '</button>').join('') + '</span>') + '</div>'
     + '<div class="tr-key">' + fuels.map(k => '<span><i style="background:' + TR_FUEL[k][1] + '"></i>' + TR_FUEL[k][0] + '</span>').join('') + '</div>';
 }
