@@ -1568,3 +1568,7 @@ footer .ft-dir:hover { border-color: #b8c0d0; box-shadow: 0 1px 4px rgba(17,24,3
 .ft-tt.tr-on span { font-weight: 700; color: #1a1a1a; }
 @media (max-width: 1099px) { .tr-legend { top: 10px; bottom: auto; } }
 body.tr-on.at-globe .gl-maphint { display: none; }
+.tr-h .tr-kind { flex: none; }
+.tr-h .tr-kind button { padding: 3px 9px; font-size: .72rem; }
+.tr-unit { align-self: center; color: #777; }
+.ex-trade { right: 156px; }
