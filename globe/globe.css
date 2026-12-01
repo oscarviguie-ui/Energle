@@ -1582,3 +1582,13 @@ body.ex-test.at-globe .ex-trade { display: inline-flex; }
   body.at-globe .tr-legend .tr-key, body.at-globe .tr-legend .tr-sub { display: none; }   /* two rows on a phone: the map stays in view; the arcs' boxes give the rest */
   body.at-globe .tr-seg button { padding: 3px 8px; }
 }
+/* phones: the trade key small, as wide as its contents */
+@media (max-width: 700px) {
+  body.at-globe .tr-legend { right: auto; width: max-content; max-width: calc(100% - 16px); padding: 5px 7px 6px; gap: 4px; border-radius: 9px; font-size: .62rem; }
+  body.at-globe .tr-legend .tr-h { gap: 6px; }
+  body.at-globe .tr-legend .tr-h > span:not(.tr-seg) { font-size: .66rem; }
+  body.at-globe .tr-legend .tr-seg { padding: 1px; }
+  body.at-globe .tr-legend .tr-seg button, body.at-globe .tr-h .tr-kind button { padding: 2px 6px; font-size: .62rem; }
+  body.at-globe .tr-legend .tr-ctl { gap: 5px; }
+  body.at-globe .tr-legend .tr-x { font-size: .95rem; }
+}
