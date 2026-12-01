@@ -3810,7 +3810,7 @@ async function trDraw(fit) {
   map.getSource('tr-pts').setData({ type: 'FeatureCollection', features: pts });
   trLegend(F);
   if (fit) trFit(F);
-  if (!TR.raf) trAnimate(); else { const src = map.getSource('tr-arw'); if (src) src.setData(trArrows(0)); }
+  { const src = map.getSource('tr-arw'); if (src) src.setData(trArrows(TR.phase || 0)); } trWake();
 }
 function trFit(F) {
   const map = trM(); if (!map || !F.flows.length) return;
@@ -3853,18 +3853,26 @@ function trArrows(phase) {
   });
   return { type: 'FeatureCollection', features: out };
 }
+// the arrows run for a while after the flows are drawn or an arc is hovered, then rest where they are (still showing the
+// direction): a running arrow redraws the whole globe at every step, which no one needs once they have seen it
+function trWake(ms = 10000) { TR.until = performance.now() + ms; if (!TR.raf && TR.on) trAnimate(); }
 function trAnimate() {
   const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let last = 0; const t0 = performance.now();
+  let last = 0; const t0 = performance.now() - (TR.phase || 0) * 2600;
   const f = now => {
-    const map = trM(), src = map && map.getSource('tr-arw'); if (!TR.on || !src) { TR.raf = 0; return; }
-    if (now - last > 40) { last = now; try { src.setData(trArrows(still ? 0.5 : ((now - t0) / 2600) % 1)); } catch (e) {} }
+    const map = trM(), src = map && map.getSource('tr-arw'); if (!TR.on || !src || now > (TR.until || 0)) { TR.raf = 0; return; }
+    // each step re-uploads the arrows and redraws the whole globe: ~12 a second is smooth enough for faint arrows; none
+    // while the map is being moved (it redraws anyway), is off screen, or the tab is hidden
+    if (now - last > 80 && !document.hidden && !map.isMoving()) {
+      const r = map.getContainer().getBoundingClientRect();
+      if (r.bottom > 0 && r.top < innerHeight && r.width) { last = now; TR.phase = ((now - t0) / 2600) % 1; try { src.setData(trArrows(still ? 0.5 : TR.phase)); } catch (e) {} }
+    }
     TR.raf = still ? 0 : requestAnimationFrame(f);
   };
   TR.raf = requestAnimationFrame(f);
 }
 function trTip(e) {
-  const f = e.features && e.features[0]; if (!f) return; const p = f.properties, F = TR.last; trM().getCanvas().style.cursor = 'pointer';
+  const f = e.features && e.features[0]; if (!f) return; trWake(6000); const p = f.properties, F = TR.last; trM().getCanvas().style.cursor = 'pointer';
   if (TR.kind === 'power') {          // both directions of the line, and the balance
     const ab = F.flows.find(x => x.from.name === p.from && x.to.name === p.to), A = ab.from, B = ab.to;
     const nb = trNB(B), row = nb && nb.NB.find(r => trA2(r[0]) === A), ba = row ? row[3] : 0, abv = row ? row[2] : ab.v, net = abv - ba;
@@ -3967,7 +3975,7 @@ if (window.ENERGLE_TEST && globeOn()) document.addEventListener('DOMContentLoade
     document.getElementById('ex-trade').addEventListener('click', () => { const on = !(TR.on && !TR.auto); TR.auto = false; trSet(on, true); });
   };
   addBtn(); setInterval(() => { addBtn(); const b = document.getElementById('ex-trade');
-    if (b) { b.setAttribute('aria-pressed', String(TR.on && !TR.auto && !TR_DAILY)); if (b.dataset.kind !== TR.kind) { b.dataset.kind = TR.kind; b.querySelector('.tr-ico').outerHTML = trIcon(); } } }, 400);
+    if (b) { const ap = String(TR.on && !TR.auto && !TR_DAILY); if (b.getAttribute('aria-pressed') !== ap) b.setAttribute('aria-pressed', ap); if (b.dataset.kind !== TR.kind) { b.dataset.kind = TR.kind; b.querySelector('.tr-ico').outerHTML = trIcon(); } } }, 400);
   // hovering a fuel in the key: only that fuel, for as long as the pointer stays
   document.addEventListener('mouseover', e => { const fk = e.target.closest && e.target.closest('#tr-legend [data-tr-fuel]'); if (!fk || TR_TOUCH() || TR.peek === fk.dataset.trFuel) return; TR.peek = fk.dataset.trFuel; trDraw(false); trEcho(TR.peek); });
   document.addEventListener('mouseout', e => { const fk = e.target.closest && e.target.closest('#tr-legend [data-tr-fuel]'); if (!fk || !TR.peek || (e.relatedTarget && fk.contains(e.relatedTarget))) return; TR.peek = null; trDraw(false); trEcho(TR.fuel ? TR.fuel[0] : null); });
@@ -4112,7 +4120,11 @@ function fxMapButtons(sync) {
     if (!host) return; let b = host.querySelector('.fx-map');
     if (!on) { if (b) b.remove(); return; }
     const on2 = what === 'trade' ? !!TR_DAILY : FX_SHADE !== null;
-    if (b) { b.setAttribute('aria-pressed', String(on2)); const t = b.querySelector('.fx-t'); if (t) t.textContent = on2 ? 'Hide from map' : 'Show on map'; return; }
+    if (b) {      // only what changed: a write here is a change the page's watchers (this one included) react to
+      if (b.getAttribute('aria-pressed') !== String(on2)) b.setAttribute('aria-pressed', String(on2));
+      const t = b.querySelector('.fx-t'), want = on2 ? 'Hide from map' : 'Show on map'; if (t && t.textContent !== want) t.textContent = want;
+      return;
+    }
     b = document.createElement('button'); b.type = 'button'; b.className = 'fx-map'; b.dataset.what = what;
     b.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span class="fx-t">Show on map</span>';
     b.setAttribute('aria-pressed', 'false');
@@ -4125,8 +4137,6 @@ function fxMapButtons(sync) {
   const tb = th && th.querySelector('.fx-map'), cost = th && th.querySelector('.ic-cost');   // before the card's cost badge, at the right
   if (tb && cost && tb.nextElementSibling !== cost) cost.before(tb);
   document.querySelectorAll('#use-card .fx-map').forEach(b => b.remove());   // Final energy: no map button (its colours are Explore's)
-  const fb = uc && uc.querySelector(':scope > .fx-map'), tt = uc && (uc.querySelector(':scope > .sec-line') || uc.querySelector('.uc-title'));   // phone: end of the title's row
-  if (fb && tt && fb.previousElementSibling !== tt) tt.after(fb);
 }
 if (window.ENERGLE_TEST) document.addEventListener('DOMContentLoaded', () => {
   let q = 0;
