@@ -1672,3 +1672,18 @@ body.fx-new .fx-map { animation: fxHop 4.5s ease-in-out 1.2s infinite, fxGlow 4.
 @media (prefers-reduced-motion: reduce) { body.fx-new .ex-trade, body.fx-new #use-card .uc-tile, body #use-card .uc-tile, body.fx-new .fx-map { animation: none !important; } }
 #use-card .uc-head > .fx-map { margin-left: 8px; align-self: center; flex: none; }
 @media (max-width: 640px) { #use-card .uc-head:has(> .fx-map) > .sec-line { flex: 1 1 0; min-width: 12px; } }
+/* the daily map (test): trade flows or Final energy's colours, opened from the cards' "Show on map" */
+#gm-card .tr-legend { left: 8px; right: auto; bottom: 14px; width: max-content; max-width: min(390px, calc(100% - 16px)); padding: 7px 10px 8px; gap: 5px; border-radius: 10px; font-size: .68rem; }
+#gm-card .tr-legend .tr-seg button, #gm-card .tr-h .tr-kind button { padding: 2px 8px; font-size: .66rem; }
+#gm-card .tr-legend .tr-more { display: none; }
+body.ex-test #gm-card .gm-shade { left: 8px; right: auto; bottom: 14px; max-width: min(330px, calc(100% - 16px)); padding: 7px 28px 8px 10px; gap: 5px 10px; font-size: .68rem; border-radius: 10px; }
+.gm-shade-pick { display: flex; flex-wrap: wrap; gap: 4px; flex-basis: 100%; }
+.gm-shade-pick button { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1px solid #e3ddcc; border-radius: 999px; background: #fff; font: inherit; font-size: .64rem; font-weight: 600; color: #555; cursor: pointer; }
+.gm-shade-pick button i { width: 8px; height: 8px; border-radius: 2px; }
+.gm-shade-pick button[aria-pressed="true"] { background: #1a1a1a; border-color: #1a1a1a; color: #fff; }
+.fx-map[aria-pressed="true"] { background: #1a1a1a; border-color: #1a1a1a; color: #fff; animation: none !important; }
+@media (max-width: 640px) {
+  #gm-card .tr-legend .tr-sub, #gm-card .tr-legend .tr-key { display: none; }   /* as in Explore on phones: the arcs' boxes give the rest */
+  #gm-card .tr-legend { bottom: 10px; font-size: .62rem; padding: 5px 8px 6px; }
+  body.ex-test #gm-card .gm-shade { bottom: 10px; font-size: .62rem; padding: 5px 26px 6px 8px; }
+}
