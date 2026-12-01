@@ -3594,7 +3594,7 @@ document.addEventListener('DOMContentLoaded', () => {   // (live since 30 Nov)
 const trN = () => TR.kind === 'power' ? 100 : 40;
 const TR_PER_REGION = 20;   // the world: the 20 biggest arcs into each continent (fuels and power alike)
 const TR = { on: false, rank: 'flows', kind: 'fuel', side: 'both',   // a country: all its connections, both ways, unless filtered
-  unit: 'usd', tip: false, raf: 0, font: null, k: '' };   // kind: 'fuel' or 'power'
+  unit: 'boe', tip: false, raf: 0, font: null, k: '' };   // kind: 'fuel' or 'power'
 const TR_FUEL = { crude: ['Crude oil', '#6b4a2b'], refined: ['Refined products', '#b07a3c'], gas: ['Pipeline gas', '#d9773f'], lng: ['LNG', '#3f86b8'], coal: ['Coal', '#4a4a4a'], other: ['Fuel not split', '#a39f95'], power: ['Electricity', '#3d7be0'], pin: ['Imports', '#e0218a'], pout: ['Exports', '#3f3cbb'] };
 // arc width in px: the flow's own (1.4 to 21.4, nearly in proportion to it), a little thicker as the map zooms in
 // (zoom has to be the outermost expression, so a margin goes inside each stop)
@@ -3830,7 +3830,7 @@ function trLegend(F) {
     + '<button type="button" class="tr-x" aria-label="Hide trade flows">×</button></div>'
     + '<div class="tr-sub">' + sub + '</div>'
     + '<div class="tr-ctl">' + (F.kind !== 'world' ? '<span class="tr-seg">' + seg('in', TR.kind === 'power' ? 'Imports' : 'Buys') + seg('out', TR.kind === 'power' ? 'Exports' : 'Sells') + seg('both', 'Both') + '</span>' : '')
-    + (TR.kind === 'power' ? '<span class="tr-unit">TWh a year · both directions</span>' : '<span class="tr-seg">' + ['usd', 'boe'].map(u => '<button type="button" data-tr-unit="' + u + '" aria-pressed="' + (TR.unit === u) + '">' + (u === 'usd' ? '$' : 'boe/d') + '</button>').join('') + '</span>') + '</div>'
+    + (TR.kind === 'power' ? '<span class="tr-unit">TWh a year · both directions</span>' : '<span class="tr-seg">' + ['boe', 'usd'].map(u => '<button type="button" data-tr-unit="' + u + '" aria-pressed="' + (TR.unit === u) + '">' + (u === 'usd' ? '$' : 'boe/d') + '</button>').join('') + '</span>') + '</div>'
     + '<div class="tr-key">' + (TR.kind === 'power'
       ? (F.kind === 'world' ? '<span><i class="tr-grad-sw"></i>From exporter to importer</span>'
         : '<span><i style="background:' + TR_FUEL.pin[1] + '"></i>Imports</span><span><i style="background:' + TR_FUEL.pout[1] + '"></i>Exports</span>')
