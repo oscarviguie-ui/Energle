@@ -723,7 +723,7 @@ async function globeMount() {
   { const p = globePad(map); if (GLOBE_REGION === 'all' && !ATLAS.last) map.jumpTo({ zoom: globeFitZoom(map, 0.9, 25, p) }); }
   if (!window._glPadRz) { window._glPadRz = true; window.addEventListener('resize', () => { if (GLOBE) globePad(); }); }
   map.once('idle', () => map.fire('drag'));   // fold the map credits behind their (i): they'd sit under the map's own key
-  map.on('click', 'energle-hit', e => { const iso = e.features[0] && e.features[0].properties.iso3; if (iso) globeFlyTo(iso); });
+  map.on('click', 'energle-hit', e => { if (typeof trHitAt === 'function' && trHitAt(e.point)) return; const iso = e.features[0] && e.features[0].properties.iso3; if (iso) globeFlyTo(iso); });
   map.on('click', e => { if (!map.queryRenderedFeatures(e.point, { layers: ['energle-hit'] }).length && GLOBE_SEL) globeSelect(null, false); });
   const mq = matchMedia(GLOBE_WIDE), onMq = () => { if (GLOBE_SEL) globeSelect(GLOBE_SEL, false); else globeSide(); }; mq.addEventListener('change', onMq);
   map._onGone = () => {                     // left the page: put the game back as it was
@@ -3590,10 +3590,13 @@ document.addEventListener('DOMContentLoaded', () => {   // (live since 30 Nov)
 //  figures; click one to go to that partner.
 // ============================================================
 const TR_TOP = 30;   // a group or the world: its 30 biggest flows
-const TR = { on: false, kind: 'fuel', side: 'in', unit: 'usd', tip: false, raf: 0, font: null, k: '' };   // kind: 'fuel' or 'power'
+const TR = { on: false, rank: 'flows', kind: 'fuel', side: 'in', unit: 'usd', tip: false, raf: 0, font: null, k: '' };   // kind: 'fuel' or 'power'
 const TR_FUEL = { crude: ['Crude oil', '#6b4a2b'], refined: ['Refined products', '#b07a3c'], gas: ['Pipeline gas', '#d9773f'], lng: ['LNG', '#3f86b8'], coal: ['Coal', '#4a4a4a'], other: ['Fuel not split', '#a39f95'], power: ['Electricity', '#3d7be0'] };
 // arc width in px: the flow's own (1.4 to 21.4, nearly in proportion to it), a little thicker as the map zooms in
-const TR_W = k => ['interpolate', ['linear'], ['zoom'], 0, ['*', ['get', 'w'], 0.85 * k], 2, ['*', ['get', 'w'], 1.15 * k], 4, ['*', ['get', 'w'], 1.5 * k], 6, ['*', ['get', 'w'], 1.9 * k]];
+// (zoom has to be the outermost expression, so a margin goes inside each stop)
+const TR_W = (k, add = 0) => ['interpolate', ['linear'], ['zoom'], ...[[0, 0.85], [2, 1.15], [4, 1.5], [6, 1.9]].flatMap(([z, m]) => [z, ['+', ['*', ['get', 'w'], m * k], add]])];
+const TR_TOUCH = () => window.matchMedia && matchMedia('(hover: none)').matches;
+function trHitAt(pt) { try { return TR.on && GLOBE && GLOBE.getLayer('tr-hit') && GLOBE.queryRenderedFeatures(pt, { layers: ['tr-hit'] }).length > 0; } catch (e) { return false; } }
 let TR_A2 = null;
 function trA2(a2) {
   if (!TR_A2) { TR_A2 = {}; COUNTRIES.forEach(c => { const k = ISO3_TO_ISO2[c.iso3]; if (k) TR_A2[k.toUpperCase()] = c; }); }
@@ -3634,10 +3637,10 @@ function trFlows() {
       r.rows.forEach(row => { const p = trA2(row[0]); if (p && inG.has(p.iso3) && sd === 'in') inside += Object.values(row[col] || {}).reduce((a, b) => a + b, 0); });
       rowFlows(m, sd, p => !inG.has(p.iso3));
     }));
-    return { kind: 'group', title: g.name || (globeAggregate(rid) || {}).name || 'Group', year, flows: trTop(out, TR_TOP), home: mem, inside };
+    return { kind: 'group', title: g.name || (globeAggregate(rid) || {}).name || 'Group', year, flows: trPick(out, mem), home: mem, inside };
   }
   let year = null; COUNTRIES.forEach(c => { year = rowFlows(c, 'in', () => true) || year; });
-  return { kind: 'world', title: 'The world', year, flows: trTop(out.filter(f => f.fuel !== 'other'), TR_TOP), home: [] };   // ("Others" would count flows twice)
+  return { kind: 'world', title: 'The world', year, flows: trPick(out.filter(f => f.fuel !== 'other'), null), home: [] };   // ("Others" would count flows twice)
 }
 // electricity: each country's neighbours, [a2, name, imports TWh, exports TWh] (ENTSO-E in Europe, EIA and BACI elsewhere)
 function trNB(c) { const e = CARDS_DATA && CARDS_DATA.countries && CARDS_DATA.countries[c.iso3] && CARDS_DATA.countries[c.iso3].elec; return e && e.NB ? e : null; }
@@ -3656,11 +3659,21 @@ function trPowerFlows() {
       e.NB.forEach(r => { const p = trA2(r[0]); if (!p) return;
         if (inG.has(p.iso3)) { inside += r[2] || 0; return; }
         if (want('in')) add(p, m, r[2]); if (want('out')) add(m, p, r[3]); }); });
-    return { kind: 'group', title: g.name || (globeAggregate(rid) || {}).name || 'Group', year, flows: trTop(out, TR_TOP), home: mem, inside };
+    return { kind: 'group', title: g.name || (globeAggregate(rid) || {}).name || 'Group', year, flows: trPick(out, mem), home: mem, inside };
   }
   let year = null;    // the world: each flow once, as its buyer reports it
   COUNTRIES.forEach(c => { const e = trNB(c); if (!e) return; year = year || e.year; e.NB.forEach(r => add(trA2(r[0]), c, r[2])); });
-  return { kind: 'world', title: 'The world', year, flows: trTop(out, TR_TOP), home: [] };
+  return { kind: 'world', title: 'The world', year, flows: trPick(out, null), home: [] };
+}
+// a group or the world: either its 30 biggest flows, or every flow among its 30 biggest trading countries (for a group:
+// with its 30 biggest partners outside)
+function trPick(flows, home) {
+  if (TR.rank !== 'countries') return trTop(flows, TR_TOP);
+  const mem = home ? new Set(home.map(c => c.iso3)) : null, tot = new Map();
+  flows.forEach(f => [f.from, f.to].forEach(c => { if (!mem || !mem.has(c.iso3)) tot.set(c.iso3, (tot.get(c.iso3) || 0) + f.v); }));
+  const top = new Set([...tot.entries()].sort((a, b) => b[1] - a[1]).slice(0, TR_TOP).map(e => e[0]));
+  return mem ? flows.filter(f => top.has(mem.has(f.from.iso3) ? f.to.iso3 : f.from.iso3))
+             : flows.filter(f => top.has(f.from.iso3) && top.has(f.to.iso3));
 }
 function trTop(flows, n) {        // the n biggest seller→buyer pairs, all their fuels kept
   const pair = new Map(); flows.forEach(f => { const k = f.from.iso3 + '>' + f.to.iso3; pair.set(k, (pair.get(k) || 0) + f.v); });
@@ -3700,11 +3713,18 @@ async function trDraw(fit) {
     if (TR.font) map.addLayer({ id: 'tr-labels', type: 'symbol', source: 'tr-pts', filter: ['get', 'lab'],
       layout: { 'text-field': ['get', 'lab'], 'text-font': TR.font, 'text-size': 11.5, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-allow-overlap': false, 'symbol-sort-key': ['get', 'rank'] },
       paint: { 'text-color': '#1a1a1a', 'text-halo-color': 'rgba(255,255,255,.95)', 'text-halo-width': 1.6 } });
-    map.on('mousemove', 'tr-arcs', e => trTip(e)); map.on('mouseleave', 'tr-arcs', () => { TR.tip = false; hideTooltip(); map.getCanvas().style.cursor = ''; });
-    map.on('click', 'tr-arcs', e => { const f = e.features && e.features[0]; if (!f) return; trTip(e); const c = COUNTRIES.find(x => x.iso3 === f.properties.partner); if (c && (!GLOBE_SEL || c.iso3 !== GLOBE_SEL.iso3)) setTimeout(() => globeSelect(c), 350); });
+    // a wider, invisible line under each arc takes the hover and the taps (a thin arc is hard to hit with a finger)
+    map.addLayer({ id: 'tr-hit', type: 'line', source: 'tr', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': TR_W(1, 16) } }, 'tr-arcs');
+    map.on('mousemove', 'tr-hit', e => { if (!TR_TOUCH()) trTip(e); }); map.on('mouseleave', 'tr-hit', () => { if (TR_TOUCH()) return; TR.tip = false; hideTooltip(); map.getCanvas().style.cursor = ''; });
+    // mouse: a click goes to the partner. Touch: the first tap opens the figures; a second tap on the same arc goes there
+    map.on('click', 'tr-hit', e => { const f = e.features && e.features[0]; if (!f) return;
+      const c = COUNTRIES.find(x => x.iso3 === f.properties.partner), key = f.properties.from + '>' + f.properties.to + '>' + f.properties.fuel;
+      if (TR_TOUCH() && TR.tapKey !== key) { TR.tapKey = key; trTip(e); return; }
+      TR.tapKey = null; trTip(e); if (c && (!GLOBE_SEL || c.iso3 !== GLOBE_SEL.iso3)) setTimeout(() => globeSelect(c), TR_TOUCH() ? 0 : 350); });
+    map.on('click', e => { if (TR.tip && TR_TOUCH() && !trHitAt(e.point)) { TR.tip = false; TR.tapKey = null; hideTooltip(); } });
   }
   const show = TR.on;
-  ['tr-arcs', 'tr-flow', 'tr-dots', 'tr-labels'].forEach(id => map.getLayer(id) && map.setLayoutProperty(id, 'visibility', show ? 'visible' : 'none'));
+  ['tr-hit', 'tr-arcs', 'tr-flow', 'tr-dots', 'tr-labels'].forEach(id => map.getLayer(id) && map.setLayoutProperty(id, 'visibility', show ? 'visible' : 'none'));
   trLegend();
   if (!show) { cancelAnimationFrame(TR.raf); TR.raf = 0; return; }
   const F = trFlows(); TR.last = F;
@@ -3756,15 +3776,19 @@ function trTip(e) {
     const html = '<div class="tt-h">' + escHtml(A.name) + ' ⇄ ' + escHtml(B.name) + (F.year ? ' · ' + F.year : '') + '</div>'
       + '<div class="ft-tt tr-on"><span><i class="tr-sw" style="background:' + TR_FUEL.power[1] + '"></i>' + escHtml(A.name) + ' → ' + escHtml(B.name) + '</span><b>' + trFmt(abv) + '</b></div>'
       + '<div class="ft-tt"><span><i class="tr-sw" style="background:#9fbdf0"></i>' + escHtml(B.name) + ' → ' + escHtml(A.name) + '</span><b>' + trFmt(ba) + '</b></div>'
-      + '<div class="tt-sep"></div><div class="ft-tt"><span>' + (Math.abs(net) < 0.005 ? 'Balanced' : 'Net to ' + escHtml(net > 0 ? B.name : A.name)) + '</span><b>' + trFmt(Math.abs(net)) + '</b></div>';
+      + '<div class="tt-sep"></div><div class="ft-tt"><span>' + (Math.abs(net) < 0.005 ? 'Balanced' : 'Net to ' + escHtml(net > 0 ? B.name : A.name)) + '</span><b>' + trFmt(Math.abs(net)) + '</b></div>' + trTapHint(p);
     TR.tip = true; return showTooltip(html, GLOBE.getCanvas(), e.point.x, e.point.y);
   }
   const pairTot = F ? F.flows.filter(x => x.from.name === p.from && x.to.name === p.to).reduce((a, x) => a + x.v, 0) : 0;
   const fuels = F ? F.flows.filter(x => x.from.name === p.from && x.to.name === p.to).sort((a, b) => b.v - a.v) : [];
   const html = '<div class="tt-h">' + escHtml(p.from) + ' → ' + escHtml(p.to) + (F && F.year ? ' · ' + F.year : '') + '</div>'
     + fuels.map(x => '<div class="ft-tt' + (x.fuel === p.fuel ? ' tr-on' : '') + '"><span><i class="tr-sw" style="background:' + TR_FUEL[x.fuel][1] + '"></i>' + TR_FUEL[x.fuel][0] + '</span><b>' + trFmt(x.v) + '</b></div>').join('')
-    + (fuels.length > 1 ? '<div class="tt-sep"></div><div class="ft-tt"><span>All fuels</span><b>' + trFmt(pairTot) + '</b></div>' : '');
+    + (fuels.length > 1 ? '<div class="tt-sep"></div><div class="ft-tt"><span>All fuels</span><b>' + trFmt(pairTot) + '</b></div>' : '') + trTapHint(p);
   TR.tip = true; showTooltip(html, GLOBE.getCanvas(), e.point.x, e.point.y);
+}
+function trTapHint(p) {
+  const c = COUNTRIES.find(x => x.iso3 === p.partner);
+  return TR_TOUCH() && c && (!GLOBE_SEL || c.iso3 !== GLOBE_SEL.iso3) ? '<div class="tr-taphint">Tap again to go to ' + escHtml(c.name) + '</div>' : '';
 }
 function trLegend(F) {
   const wrap = document.querySelector('.gl-wrap'); if (!wrap) return;
@@ -3775,14 +3799,14 @@ function trLegend(F) {
   const sum = F.flows.reduce((a, f) => a + f.v, 0), fuels = [...new Set(F.flows.map(f => f.fuel))];
   const seg = (k, l) => '<button type="button" data-tr-side="' + k + '" aria-pressed="' + (TR.side === k) + '">' + l + '</button>';
   const what = TR.kind === 'power' ? 'electricity' : 'fuel';
-  const sub = F.kind === 'world' ? 'The ' + TR_TOP + ' biggest ' + (TR.kind === 'power' ? 'cross-border power flows' : 'flows') + ', as each buyer reports them'
-    : F.kind === 'group' ? (F.flows.length ? 'The ' + TR_TOP + ' biggest flows across its border' : 'No ' + what + ' trade across its border') + (F.inside ? ' · ' + trFmt(F.inside) + (TR.kind === 'power' ? ' traded between members' : ' bought from each other') : '')
+  const sub = F.kind === 'world' ? (TR.rank === 'countries' ? 'Every flow between the ' + TR_TOP + ' biggest traders (' + F.flows.length + ' arcs)' : 'The ' + TR_TOP + ' biggest ' + (TR.kind === 'power' ? 'cross-border power flows' : 'flows')) + ', as each buyer reports them'
+    : F.kind === 'group' ? (F.flows.length ? (TR.rank === 'countries' ? 'All its flows with its ' + TR_TOP + ' biggest partners outside' : 'The ' + TR_TOP + ' biggest flows across its border') : 'No ' + what + ' trade across its border') + (F.inside ? ' · ' + trFmt(F.inside) + (TR.kind === 'power' ? ' traded between members' : ' bought from each other') : '')
     : (TR.kind === 'power' ? (TR.side === 'in' ? 'Imports ' : TR.side === 'out' ? 'Exports ' : 'Trades ') : (TR.side === 'in' ? 'Buys ' : TR.side === 'out' ? 'Sells ' : 'Trades ')) + trFmt(sum) + ' with ' + new Set(F.flows.map(f => f.from === GLOBE_SEL ? f.to : f.from)).size + ' partners shown';
   const kseg = (k, l) => '<button type="button" data-tr-kind="' + k + '" aria-pressed="' + (TR.kind === k) + '">' + l + '</button>';
   el.innerHTML = '<div class="tr-h"><span class="tr-seg tr-kind">' + kseg('fuel', 'Fuels') + kseg('power', 'Electricity') + '</span><span>' + escHtml(F.title) + (F.year ? ' · ' + F.year : '') + '</span>'
     + '<button type="button" class="tr-x" aria-label="Hide trade flows">×</button></div>'
     + '<div class="tr-sub">' + sub + '</div>'
-    + '<div class="tr-ctl">' + (F.kind !== 'world' ? '<span class="tr-seg">' + seg('in', TR.kind === 'power' ? 'Imports' : 'Buys') + seg('out', TR.kind === 'power' ? 'Exports' : 'Sells') + seg('both', 'Both') + '</span>' : '')
+    + '<div class="tr-ctl">' + (F.kind !== 'country' ? '<span class="tr-seg">' + ['flows', 'countries'].map(r => '<button type="button" data-tr-rank="' + r + '" aria-pressed="' + (TR.rank === r) + '">Top ' + TR_TOP + ' ' + r + '</button>').join('') + '</span>' : '') + (F.kind !== 'world' ? '<span class="tr-seg">' + seg('in', TR.kind === 'power' ? 'Imports' : 'Buys') + seg('out', TR.kind === 'power' ? 'Exports' : 'Sells') + seg('both', 'Both') + '</span>' : '')
     + (TR.kind === 'power' ? '<span class="tr-unit">TWh a year · both directions</span>' : '<span class="tr-seg">' + ['usd', 'boe'].map(u => '<button type="button" data-tr-unit="' + u + '" aria-pressed="' + (TR.unit === u) + '">' + (u === 'usd' ? '$' : 'boe/d') + '</button>').join('') + '</span>') + '</div>'
     + '<div class="tr-key">' + fuels.map(k => '<span><i style="background:' + TR_FUEL[k][1] + '"></i>' + TR_FUEL[k][0] + '</span>').join('') + '</div>';
 }
@@ -3800,6 +3824,7 @@ if (window.ENERGLE_TEST && globeOn()) document.addEventListener('DOMContentLoade
     const s = e.target.closest && e.target.closest('#tr-legend [data-tr-side]'); if (s) { TR.side = s.dataset.trSide; trDraw(true); return; }
     const u = e.target.closest && e.target.closest('#tr-legend [data-tr-unit]'); if (u) { TR.unit = u.dataset.trUnit; trDraw(false); return; }
     const kd = e.target.closest && e.target.closest('#tr-legend [data-tr-kind]'); if (kd) { TR.kind = kd.dataset.trKind; trDraw(true); return; }
+    const rk = e.target.closest && e.target.closest('#tr-legend [data-tr-rank]'); if (rk) { TR.rank = rk.dataset.trRank; trDraw(false); return; }
     if (e.target.closest && e.target.closest('#tr-legend .tr-x')) trSet(false);
   });
   // the layer follows what Explore shows: a new country or group redraws it (checked while it is on); the Fuel trade

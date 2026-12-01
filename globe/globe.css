@@ -1592,3 +1592,4 @@ body.ex-test.at-globe .ex-trade { display: inline-flex; }
   body.at-globe .tr-legend .tr-ctl { gap: 5px; }
   body.at-globe .tr-legend .tr-x { font-size: .95rem; }
 }
+.tr-taphint { margin-top: 5px; color: #9a9a96; font-size: .9em; }
