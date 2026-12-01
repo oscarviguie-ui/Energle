@@ -3589,6 +3589,7 @@ document.addEventListener('DOMContentLoaded', () => {   // (live since 30 Nov)
 //  "Fuel trade" beside "Enlarge map" switches it on; so does opening a country's Fuel trade tab. Hover an arc for its
 //  figures; click one to go to that partner.
 // ============================================================
+const TR_TOP = 30;   // a group or the world: its 30 biggest flows
 const TR = { on: false, kind: 'fuel', side: 'in', unit: 'usd', tip: false, raf: 0, font: null, k: '' };   // kind: 'fuel' or 'power'
 const TR_FUEL = { crude: ['Crude oil', '#6b4a2b'], refined: ['Refined products', '#b07a3c'], gas: ['Pipeline gas', '#d9773f'], lng: ['LNG', '#3f86b8'], coal: ['Coal', '#4a4a4a'], other: ['Fuel not split', '#a39f95'], power: ['Electricity', '#3d7be0'] };
 let TR_A2 = null;
@@ -3631,10 +3632,10 @@ function trFlows() {
       r.rows.forEach(row => { const p = trA2(row[0]); if (p && inG.has(p.iso3) && sd === 'in') inside += Object.values(row[col] || {}).reduce((a, b) => a + b, 0); });
       rowFlows(m, sd, p => !inG.has(p.iso3));
     }));
-    return { kind: 'group', title: g.name || (globeAggregate(rid) || {}).name || 'Group', year, flows: trTop(out, 40), home: mem, inside };
+    return { kind: 'group', title: g.name || (globeAggregate(rid) || {}).name || 'Group', year, flows: trTop(out, TR_TOP), home: mem, inside };
   }
   let year = null; COUNTRIES.forEach(c => { year = rowFlows(c, 'in', () => true) || year; });
-  return { kind: 'world', title: 'The world', year, flows: trTop(out.filter(f => f.fuel !== 'other'), 30), home: [] };   // ("Others" would count flows twice)
+  return { kind: 'world', title: 'The world', year, flows: trTop(out.filter(f => f.fuel !== 'other'), TR_TOP), home: [] };   // ("Others" would count flows twice)
 }
 // electricity: each country's neighbours, [a2, name, imports TWh, exports TWh] (ENTSO-E in Europe, EIA and BACI elsewhere)
 function trNB(c) { const e = CARDS_DATA && CARDS_DATA.countries && CARDS_DATA.countries[c.iso3] && CARDS_DATA.countries[c.iso3].elec; return e && e.NB ? e : null; }
@@ -3653,11 +3654,11 @@ function trPowerFlows() {
       e.NB.forEach(r => { const p = trA2(r[0]); if (!p) return;
         if (inG.has(p.iso3)) { inside += r[2] || 0; return; }
         if (want('in')) add(p, m, r[2]); if (want('out')) add(m, p, r[3]); }); });
-    return { kind: 'group', title: g.name || (globeAggregate(rid) || {}).name || 'Group', year, flows: trTop(out, 40), home: mem, inside };
+    return { kind: 'group', title: g.name || (globeAggregate(rid) || {}).name || 'Group', year, flows: trTop(out, TR_TOP), home: mem, inside };
   }
   let year = null;    // the world: each flow once, as its buyer reports it
   COUNTRIES.forEach(c => { const e = trNB(c); if (!e) return; year = year || e.year; e.NB.forEach(r => add(trA2(r[0]), c, r[2])); });
-  return { kind: 'world', title: 'The world', year, flows: trTop(out, 30), home: [] };
+  return { kind: 'world', title: 'The world', year, flows: trTop(out, TR_TOP), home: [] };
 }
 function trTop(flows, n) {        // the n biggest seller→buyer pairs, all their fuels kept
   const pair = new Map(); flows.forEach(f => { const k = f.from.iso3 + '>' + f.to.iso3; pair.set(k, (pair.get(k) || 0) + f.v); });
@@ -3721,7 +3722,7 @@ async function trDraw(fit) {
   const pts = ranked.map(([c, v], i) => { const home = F.home.includes(c);
     return { type: 'Feature', geometry: { type: 'Point', coordinates: [c.lng, c.lat] },
       properties: { r: +(home && F.kind === 'country' ? 6 : 2.5 + 6 * Math.sqrt(v / tmax)).toFixed(1), home, rank: home ? -1 : i, lab: (F.kind === 'country' && home) || i < (F.kind === 'country' ? 10 : 14) ? c.name + (home && F.kind === 'country' ? '' : ' · ' + trFmt(v)) : '' } }; });
-  map.getSource('tr').setData({ type: 'FeatureCollection', features: feats });
+  map.getSource('tr').setData({ type: 'FeatureCollection', features: feats }); TR.feats = feats;
   map.getSource('tr-pts').setData({ type: 'FeatureCollection', features: pts });
   trLegend(F);
   if (fit) trFit(F);
@@ -3772,8 +3773,8 @@ function trLegend(F) {
   const sum = F.flows.reduce((a, f) => a + f.v, 0), fuels = [...new Set(F.flows.map(f => f.fuel))];
   const seg = (k, l) => '<button type="button" data-tr-side="' + k + '" aria-pressed="' + (TR.side === k) + '">' + l + '</button>';
   const what = TR.kind === 'power' ? 'electricity' : 'fuel';
-  const sub = F.kind === 'world' ? 'The 30 biggest ' + (TR.kind === 'power' ? 'cross-border power flows' : 'flows') + ', as each buyer reports them'
-    : F.kind === 'group' ? (F.flows.length ? 'Top 40 flows across its border' : 'No ' + what + ' trade across its border') + (F.inside ? ' · ' + trFmt(F.inside) + (TR.kind === 'power' ? ' traded between members' : ' bought from each other') : '')
+  const sub = F.kind === 'world' ? 'The ' + TR_TOP + ' biggest ' + (TR.kind === 'power' ? 'cross-border power flows' : 'flows') + ', as each buyer reports them'
+    : F.kind === 'group' ? (F.flows.length ? 'The ' + TR_TOP + ' biggest flows across its border' : 'No ' + what + ' trade across its border') + (F.inside ? ' · ' + trFmt(F.inside) + (TR.kind === 'power' ? ' traded between members' : ' bought from each other') : '')
     : (TR.kind === 'power' ? (TR.side === 'in' ? 'Imports ' : TR.side === 'out' ? 'Exports ' : 'Trades ') : (TR.side === 'in' ? 'Buys ' : TR.side === 'out' ? 'Sells ' : 'Trades ')) + trFmt(sum) + ' with ' + new Set(F.flows.map(f => f.from === GLOBE_SEL ? f.to : f.from)).size + ' partners shown';
   const kseg = (k, l) => '<button type="button" data-tr-kind="' + k + '" aria-pressed="' + (TR.kind === k) + '">' + l + '</button>';
   el.innerHTML = '<div class="tr-h"><span class="tr-seg tr-kind">' + kseg('fuel', 'Fuels') + kseg('power', 'Electricity') + '</span><span>' + escHtml(F.title) + (F.year ? ' · ' + F.year : '') + '</span>'
