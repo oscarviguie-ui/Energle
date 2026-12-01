@@ -1606,3 +1606,12 @@ body.ex-test.at-globe .ex-trade { display: inline-flex; }
 @media (max-width: 700px) {
   body.at-globe .tr-legend { left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: calc(100% - 16px); bottom: calc(var(--gph-sheet, 90px) + 46px); }   /* above the map credits */
 }
+/* the key's fold: phones only. Folded it is one row (Fuels | Electricity, the place, ⌄, ×); the chevron opens the rest */
+.tr-more { display: none; border: 0; background: #f1efe9; border-radius: 50%; width: 20px; height: 20px; padding: 0; color: #555; cursor: pointer; align-items: center; justify-content: center; flex: none; }
+.tr-more svg { transition: transform .2s; }
+.tr-legend.is-open .tr-more svg { transform: rotate(180deg); }
+@media (max-width: 700px) {
+  body.at-globe .tr-more { display: inline-flex; }
+  body.at-globe .tr-legend:not(.is-open) .tr-ctl { display: none; }
+  body.at-globe .tr-legend:not(.is-open) { gap: 0; }
+}

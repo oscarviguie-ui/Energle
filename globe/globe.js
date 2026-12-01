@@ -3676,7 +3676,7 @@ function trRegions(flows) {      // the world: each continent's 20 biggest arcs,
   return [...by.values()].flatMap(l => l.sort((a, b) => b.v - a.v).slice(0, TR_PER_REGION));
 }
 function trPick(flows, home) {
-  if (TR.rank !== 'countries') return trTop(flows, trN());
+  if (TR.rank !== 'countries') return flows.slice().sort((a, b) => b.v - a.v).slice(0, TR_PER_REGION);   // its 20 biggest arcs
   const mem = home ? new Set(home.map(c => c.iso3)) : null, tot = new Map();
   flows.forEach(f => [f.from, f.to].forEach(c => { if (!mem || !mem.has(c.iso3)) tot.set(c.iso3, (tot.get(c.iso3) || 0) + f.v); }));
   const top = new Set([...tot.entries()].sort((a, b) => b[1] - a[1]).slice(0, trN()).map(e => e[0]));
@@ -3822,11 +3822,13 @@ function trLegend(F) {
   const seg = (k, l) => '<button type="button" data-tr-side="' + k + '" aria-pressed="' + (TR.side === k) + '">' + l + '</button>';
   const what = TR.kind === 'power' ? 'electricity' : 'fuel';
   const sub = F.kind === 'world' ? 'The ' + TR_PER_REGION + ' biggest ' + (TR.kind === 'power' ? 'power lines' : 'fuel flows') + ' into each continent, as each buyer reports them'
-    : F.kind === 'group' ? (F.flows.length ? 'The ' + trN() + ' biggest flows across its border' : 'No ' + what + ' trade across its border') + (F.inside ? ' · ' + trFmt(F.inside) + (TR.kind === 'power' ? ' traded between members' : ' bought from each other') : '')
+    : F.kind === 'group' ? (F.flows.length ? 'The ' + TR_PER_REGION + ' biggest flows across its border' : 'No ' + what + ' trade across its border') + (F.inside ? ' · ' + trFmt(F.inside) + (TR.kind === 'power' ? ' traded between members' : ' bought from each other') : '')
     : (TR.kind === 'power' ? (TR.side === 'in' ? 'Imports ' : TR.side === 'out' ? 'Exports ' : 'Trades ') : (TR.side === 'in' ? 'Buys ' : TR.side === 'out' ? 'Sells ' : 'Trades ')) + trFmt(sum) + ' with ' + new Set(F.flows.map(f => f.from === GLOBE_SEL ? f.to : f.from)).size + ' partners shown';
   const kseg = (k, l) => '<button type="button" data-tr-kind="' + k + '" aria-pressed="' + (TR.kind === k) + '">' + l + '</button>';
   const bt = document.getElementById('ex-trade'); if (bt && bt.dataset.kind !== TR.kind) { bt.dataset.kind = TR.kind; bt.querySelector('.tr-ico').outerHTML = trIcon(); }
+  el.classList.toggle('is-open', !!TR.open);
   el.innerHTML = '<div class="tr-h"><span class="tr-seg tr-kind">' + kseg('fuel', 'Fuels') + kseg('power', 'Electricity') + '</span><span>' + escHtml(F.title) + (F.year ? ' · ' + F.year : '') + '</span>'
+    + '<button type="button" class="tr-more" aria-label="More options" aria-expanded="' + !!TR.open + '"><svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'
     + '<button type="button" class="tr-x" aria-label="Hide trade flows">×</button></div>'
     + '<div class="tr-sub">' + sub + '</div>'
     + '<div class="tr-ctl">' + (F.kind !== 'world' ? '<span class="tr-seg">' + seg('in', TR.kind === 'power' ? 'Imports' : 'Buys') + seg('out', TR.kind === 'power' ? 'Exports' : 'Sells') + seg('both', 'Both') + '</span>' : '')
@@ -3862,6 +3864,8 @@ if (window.ENERGLE_TEST && globeOn()) document.addEventListener('DOMContentLoade
     const kd = e.target.closest && e.target.closest('#tr-legend [data-tr-kind]'); if (kd) { TR.kind = kd.dataset.trKind; trDraw(true); return; }
     const rk = e.target.closest && e.target.closest('#tr-legend [data-tr-rank]'); if (rk) { TR.rank = rk.dataset.trRank; trDraw(false); return; }
     if (e.target.closest && e.target.closest('#tr-legend .tr-x')) trSet(false);
+    const mo = e.target.closest && e.target.closest('#tr-legend .tr-more');
+    if (mo) { TR.open = !TR.open; const l = document.getElementById('tr-legend'); l.classList.toggle('is-open', TR.open); mo.setAttribute('aria-expanded', String(TR.open)); }
   });
   // the layer follows what Explore shows: a new country or group redraws it (checked while it is on); the Fuel trade
   // tab switches it on
