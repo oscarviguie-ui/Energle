@@ -1,4 +1,4 @@
-# Clue cards build 2026-11-27
+# Clue cards build 2026-12-01
 
 Published: **yes**
 
@@ -9,7 +9,7 @@ Published: **yes**
 - factbook: {'countries': 123, 'updated': '2026-11-26'}
 - opec: {'countries': 58, 'updated': '2026-10-30', 'year': 2025}
 - entsoe: {'countries': 36, 'updated': '2026-11-02', 'year': 2025}
-- baci: {'release': 'BACI_HS22_V202601.zip', 'year': 2024, 'updated': '2026-11-27', 'countries': 171}
+- baci: {'countries': 171, 'release': 'BACI_HS22_V202601.zip', 'updated': '2026-11-27', 'year': 2024}
 - usgs: {'countries': 42, 'release': 2026, 'updated': '2026-10-29'}
 - power: {'countries': 173, 'updated': '2026-10-29'}
 - elevation: {'countries': 173, 'updated': '2026-10-29'}
@@ -38,9 +38,4 @@ No shop (fewer than 3 cards): PRK, TWN, XKX
 ## Log
 
 ```
-== baci
-  baci: downloading https://www.cepii.fr/DATA_DOWNLOAD/baci/data/BACI_HS22_V202601.zip
-  baci BACI_HS22_Y2024_V202601.csv: 15253 fuel rows for 2024
-  baci: trade for 171 countries
-  -> 171 countries
 ```
