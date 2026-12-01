@@ -3599,6 +3599,17 @@ const TR_FUEL = { crude: ['Crude oil', '#6b4a2b'], refined: ['Refined products',
 // arc width in px: the flow's own (1.4 to 21.4, nearly in proportion to it), a little thicker as the map zooms in
 // (zoom has to be the outermost expression, so a margin goes inside each stop)
 const TR_W = (k, add = 0) => ['interpolate', ['linear'], ['zoom'], ...[[0, 0.85], [2, 1.15], [4, 1.5], [6, 1.9]].flatMap(([z, m]) => [z, ['+', ['*', ['get', 'w'], m * k], add]])];
+// the fuels shown: a key entry hovered (peek) wins over one clicked (fuel), else all. The top 20 are drawn up after it,
+// so picking LNG gives the 20 biggest LNG flows
+const TR_FUELS = ['crude', 'refined', 'gas', 'lng', 'coal'];
+const trOnly = () => TR.peek ? new Set([TR.peek]) : TR.fuel ? new Set(TR.fuel) : null;
+// a fuel's place in the Final energy card's sources (Oil, Natural gas, Coal), and back
+const TR_TO_SRC = { crude: 0, refined: 0, gas: 1, lng: 1, coal: 2 }, TR_FROM_SRC = { 0: ['crude', 'refined'], 1: ['gas', 'lng'], 2: ['coal'] };
+function trEcho(k) {        // light up the fuel on the Fuel trade card and its source on the Final energy card (k null: clear)
+  const card = [...document.querySelectorAll('#clue-cards .ic-card')].find(c => c.querySelector('.ft-wrap'));
+  if (card && typeof hlSet === 'function') { hlSet(card, k ? 'fuel:' + k : null); if (!k) card.querySelectorAll('.hl-dim').forEach(el => el.classList.remove('hl-dim')); }
+  if (typeof ucPick === 'function' && document.getElementById('use-card')) { if (k && TR_TO_SRC[k] != null) { if (UC_MODE !== 's') return; ucPick('s', TR_TO_SRC[k]); } else ucPick(null); }
+}
 const TR_TOUCH = () => window.matchMedia && matchMedia('(hover: none)').matches;
 function trHitAt(pt) { try { return TR.on && GLOBE && GLOBE.getLayer('tr-hit') && GLOBE.queryRenderedFeatures(pt, { layers: ['tr-hit'] }).length > 0; } catch (e) { return false; } }
 let TR_A2 = null;
@@ -3613,7 +3624,7 @@ function trRows(c, side) { const t = CARDS_DATA && CARDS_DATA.countries && CARDS
 // every flow as {from, to, fuel, v}; from sells to `to`
 function trFlows() {
   if (TR.kind === 'power') return trPowerFlows();
-  const col = TR.unit === 'usd' ? 2 : 3, out = [], add = (from, to, fuel, v) => { if (from && to && from !== to && v > 0) out.push({ from, to, fuel, v }); };
+  const only = trOnly(), col = TR.unit === 'usd' ? 2 : 3, out = [], add = (from, to, fuel, v) => { if (from && to && from !== to && v > 0 && (!only || only.has(fuel))) out.push({ from, to, fuel, v }); };
   const rowFlows = (c, side, keep) => {
     const r = trRows(c, side); if (!r) return null;
     r.rows.forEach(row => {
@@ -3638,7 +3649,7 @@ function trFlows() {
     mem.forEach(m => ['in', 'out'].forEach(sd => {
       if (TR.side !== sd && TR.side !== 'both') return;
       const r = trRows(m, sd); if (!r) return; year = year || r.year;
-      r.rows.forEach(row => { const p = trA2(row[0]); if (p && inG.has(p.iso3) && sd === 'in') inside += Object.values(row[col] || {}).reduce((a, b) => a + b, 0); });
+      r.rows.forEach(row => { const p = trA2(row[0]); if (p && inG.has(p.iso3) && sd === 'in') inside += Object.entries(row[col] || {}).reduce((a, [f, v]) => a + (!only || only.has(f) ? v : 0), 0); });
       rowFlows(m, sd, p => !inG.has(p.iso3));
     }));
     return { kind: 'group', title: g.name || (globeAggregate(rid) || {}).name || 'Group', year, flows: trPick(out, mem), home: mem, inside };
@@ -3723,7 +3734,7 @@ async function trDraw(fit) {
     if (!map.hasImage('tr-arrow')) map.addImage('tr-arrow', trArrowImage(), { pixelRatio: 2 });
     map.addSource('tr-arw', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addLayer({ id: 'tr-arrows', type: 'symbol', source: 'tr-arw', layout: { 'icon-image': 'tr-arrow', 'icon-size': ['get', 's'], 'icon-rotate': ['get', 'b'],
-      'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true } }, before);
+      'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true }, paint: { 'icon-opacity': 0.55 } }, before);
     map.addLayer({ id: 'tr-flow', type: 'line', source: 'tr', filter: ['==', 1, 0], layout: { 'line-cap': 'butt', 'line-join': 'round', visibility: 'none' },   // (the old running dashes, off)
       paint: { 'line-color': '#ffffff', 'line-width': TR_W(0.3), 'line-opacity': 0.7, 'line-dasharray': [0, 4, 3] } }, before);
     map.addLayer({ id: 'tr-dots', type: 'circle', source: 'tr-pts', paint: { 'circle-radius': ['get', 'r'], 'circle-color': ['case', ['get', 'home'], '#1a1a1a', '#ffffff'],
@@ -3807,7 +3818,7 @@ function trArrows(phase) {
       const lat = a[1] * Math.PI / 180, brg = Math.atan2((b[0] - a[0]) * Math.cos(lat), b[1] - a[1]) * 180 / Math.PI;
       const fr = t * n - i, edge = Math.min(t, 1 - t);   // they shrink to nothing at the ends, so none pops in or out
       out.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [a[0] + (b[0] - a[0]) * fr, a[1] + (b[1] - a[1]) * fr] },
-        properties: { b: brg, s: +(Math.min(1, edge * 8) * Math.max(0.5, Math.min(1.15, w / 15))).toFixed(3) } });
+        properties: { b: brg, s: +(Math.min(1, edge * 8) * Math.max(0.4, Math.min(0.85, w / 20))).toFixed(3) } });
     }
   });
   return { type: 'FeatureCollection', features: out };
@@ -3869,7 +3880,8 @@ function trLegend(F) {
     + '<div class="tr-key">' + (TR.kind === 'power'
       ? (F.kind === 'world' || F.within ? '<span><i class="tr-grad-sw"></i>From exporter to importer</span>'
         : '<span><i style="background:' + TR_FUEL.pin[1] + '"></i>Imports</span><span><i style="background:' + TR_FUEL.pout[1] + '"></i>Exports</span>')
-      : fuels.map(k => '<span><i style="background:' + TR_FUEL[k][1] + '"></i>' + TR_FUEL[k][0] + '</span>').join('')) + '</div>';
+      : TR_FUELS.map(k => '<button type="button" class="tr-fk' + (trOnly() && !trOnly().has(k) ? ' is-off' : '') + '" data-tr-fuel="' + k + '" aria-pressed="' + !!(TR.fuel && TR.fuel.includes(k)) + '"><i style="background:' + TR_FUEL[k][1] + '"></i>' + TR_FUEL[k][0] + '</button>').join('')
+        + (fuels.includes('other') ? '<span><i style="background:' + TR_FUEL.other[1] + '"></i>' + TR_FUEL.other[0] + '</span>' : '')) + '</div>';
 }
 // the button's picture is the layer in small: arcs of three sizes from a hub to partners, the biggest with its running
 // dashes, in the colours on the map (fuels, or electricity's imports and exports)
@@ -3882,19 +3894,37 @@ function trIcon() {
     + '<circle cx="20.5" cy="3.5" r="1.9" fill="#fff" stroke="#1a1a1a" stroke-width="1"/><circle cx="20.5" cy="10" r="1.6" fill="#fff" stroke="#1a1a1a" stroke-width="1"/>'
     + '<circle cx="19.5" cy="16.4" r="1.3" fill="#fff" stroke="#1a1a1a" stroke-width="1"/><circle cx="4" cy="14" r="2.4" fill="currentColor" stroke="#fff" stroke-width="1"/></svg>';
 }
-function trSet(on, fit) { TR.on = !!on; TR.k = (GLOBE_SEL ? GLOBE_SEL.iso3 : '') + '|' + GLOBE_REGION + '|' + (document.body.classList.contains('at-globe') ? 1 : 0); const b = document.getElementById('ex-trade'); if (b) b.setAttribute('aria-pressed', String(TR.on)); document.body.classList.toggle('tr-on', TR.on); trDraw(fit); }
+if (typeof window !== 'undefined') document.addEventListener('DOMContentLoaded', () => {
+  const _sh = window.ucShadeMap; if (typeof _sh !== 'function') return;
+  window.ucShadeMap = function (kind, i) {
+    const r = _sh.apply(this, arguments);
+    if (TR.on) {
+      if (UC_SHADE && UC_SHADE.kind === 's' && TR_FROM_SRC[UC_SHADE.i]) { if (TR.kind !== 'fuel') TR.kind = 'fuel'; TR.fuel = TR_FROM_SRC[UC_SHADE.i].slice(); }
+      else if (UC_SHADE && UC_SHADE.kind === 's' && UC_SHADE.i === 3) { TR.kind = 'power'; TR.fuel = null; }
+      else TR.fuel = null;
+      trDraw(false);
+    }
+    return r;
+  };
+});
+function trSet(on, fit) { TR.on = !!on; if (!on) { TR.fuel = null; TR.peek = null; } TR.k = (GLOBE_SEL ? GLOBE_SEL.iso3 : '') + '|' + GLOBE_REGION + '|' + (document.body.classList.contains('at-globe') ? 1 : 0); const b = document.getElementById('ex-trade'); if (b) b.setAttribute('aria-pressed', String(TR.on && !TR.auto)); document.body.classList.toggle('tr-on', TR.on); trDraw(fit); }
 if (window.ENERGLE_TEST && globeOn()) document.addEventListener('DOMContentLoaded', () => {
   const addBtn = () => {
     const wrap = document.querySelector('.gl-wrap'); if (!wrap) return setTimeout(addBtn, 500);
     if (document.getElementById('ex-trade')) return;
     wrap.insertAdjacentHTML('beforeend', '<button type="button" class="ex-trade" id="ex-trade" aria-pressed="false">' + trIcon() + '<span>Trade flows</span></button>');
-    document.getElementById('ex-trade').addEventListener('click', () => trSet(!TR.on, true));
+    document.getElementById('ex-trade').addEventListener('click', () => { const on = !(TR.on && !TR.auto); TR.auto = false; trSet(on, true); });
   };
   addBtn();
+  // hovering a fuel in the key: only that fuel, for as long as the pointer stays
+  document.addEventListener('mouseover', e => { const fk = e.target.closest && e.target.closest('#tr-legend [data-tr-fuel]'); if (!fk || TR_TOUCH() || TR.peek === fk.dataset.trFuel) return; TR.peek = fk.dataset.trFuel; trDraw(false); trEcho(TR.peek); });
+  document.addEventListener('mouseout', e => { const fk = e.target.closest && e.target.closest('#tr-legend [data-tr-fuel]'); if (!fk || !TR.peek || (e.relatedTarget && fk.contains(e.relatedTarget))) return; TR.peek = null; trDraw(false); trEcho(TR.fuel ? TR.fuel[0] : null); });
   document.addEventListener('click', e => {
     const s = e.target.closest && e.target.closest('#tr-legend [data-tr-side]'); if (s) { TR.side = s.dataset.trSide; trDraw(true); return; }
     const u = e.target.closest && e.target.closest('#tr-legend [data-tr-unit]'); if (u) { TR.unit = u.dataset.trUnit; trDraw(false); return; }
-    const kd = e.target.closest && e.target.closest('#tr-legend [data-tr-kind]'); if (kd) { TR.kind = kd.dataset.trKind; trDraw(true); return; }
+    const kd = e.target.closest && e.target.closest('#tr-legend [data-tr-kind]'); if (kd) { TR.kind = kd.dataset.trKind; TR.fuel = null; trDraw(true); return; }
+    const fk = e.target.closest && e.target.closest('#tr-legend [data-tr-fuel]');
+    if (fk) { const k = fk.dataset.trFuel; TR.peek = null; TR.fuel = TR.fuel && TR.fuel.length === 1 && TR.fuel[0] === k ? null : [k]; trDraw(false); trEcho(TR.fuel ? k : null); return; }
     const rk = e.target.closest && e.target.closest('#tr-legend [data-tr-rank]'); if (rk) { TR.rank = rk.dataset.trRank; trDraw(false); return; }
     if (e.target.closest && e.target.closest('#tr-legend .tr-x')) trSet(false);
     const mo = e.target.closest && e.target.closest('#tr-legend .tr-more');
@@ -3903,10 +3933,14 @@ if (window.ENERGLE_TEST && globeOn()) document.addEventListener('DOMContentLoade
   // the layer follows what Explore shows: a new country or group redraws it (checked while it is on); the Fuel trade
   // tab switches it on
   setInterval(() => { if (!TR.on) return; const k = (GLOBE_SEL ? GLOBE_SEL.iso3 : '') + '|' + GLOBE_REGION + '|' + (document.body.classList.contains('at-globe') ? 1 : 0);
-    if (k !== TR.k) { TR.k = k; trDraw(true); } }, 300);
+    if (k !== TR.k) { TR.k = k; if (TR.auto && !GLOBE_SEL) { TR.auto = false; trSet(false); return; } trDraw(true); } }, 300);
   const _tab = window.globeTab;
   const tradeTab = name => /Fuel trade/i.test(name || '') ? 'fuel' : /Electricity trade|Power trade/i.test(name || '') ? 'power' : null;
-  const fromTab = name => { const k = tradeTab(name); if (k && GLOBE_SEL && (!TR.on || TR.kind !== k || TR.side !== 'both')) { TR.kind = k; TR.side = 'both'; trSet(true, true); } };
+  const fromTab = name => {
+    const k = tradeTab(name);
+    if (k && GLOBE_SEL) { if (!TR.on) TR.auto = true; if (!TR.on || TR.kind !== k || TR.side !== 'both') { TR.kind = k; TR.side = 'both'; TR.fuel = null; trSet(true, true); } }
+    else if (!k && TR.on && TR.auto) { TR.auto = false; trSet(false); }      // moved off the card: they were only there for it
+  };
   window.globeTab = function (t) { const r = _tab.apply(this, arguments); fromTab(GLOBE_TAB_NAME); return r; };
   // a tap on a trade tab itself (also the one already open, after the layer was closed): the same, Fuel or Power alike
   document.addEventListener('click', e => { const tb = e.target.closest && e.target.closest('#gl-tabs .gl-tab'); if (tb) setTimeout(() => fromTab(tb.textContent), 0); });

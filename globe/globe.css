@@ -1615,3 +1615,17 @@ body.ex-test.at-globe .ex-trade { display: inline-flex; }
   body.at-globe .tr-legend:not(.is-open) .tr-ctl { display: none; }
   body.at-globe .tr-legend:not(.is-open) { gap: 0; }
 }
+
+/* map buttons: "Enlarge map" under the Globe | List switch (left), "Trade flows" under "By trait" (right) */
+@media (min-width: 1100px) {
+  body.ex-test.at-globe .gl-wrap .ex-big { left: 10px; right: auto; }
+  body.ex-test.at-globe .ex-trade { right: 10px; }
+}
+/* the trade key: bottom left of the map, fitted to its text */
+.tr-legend { left: 12px; transform: none; }
+@media (max-width: 700px) { body.at-globe .tr-legend { left: 8px; transform: none; } }
+/* its fuels are switches: hover shows only that fuel, a click keeps it (again to undo) */
+.tr-key .tr-fk { display: inline-flex; align-items: center; gap: 0; border: 0; background: none; padding: 2px 4px; margin: -2px -4px; border-radius: 6px; font: inherit; color: inherit; cursor: pointer; }
+.tr-key .tr-fk:hover { background: #f1efe9; }
+.tr-key .tr-fk[aria-pressed="true"] { background: #1a1a1a; color: #fff; }
+.tr-key .tr-fk.is-off { opacity: .45; }
