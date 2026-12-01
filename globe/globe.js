@@ -4099,3 +4099,53 @@ if (window.ENERGLE_TEST) document.addEventListener('DOMContentLoaded', () => {
   const _gs = window.gmapShow;
   if (typeof _gs === 'function') window.gmapShow = function (on) { if (!on) { if (TR_DAILY) trDailyOff(); if (FX_SHADE !== null) fxShadeOff(); } return _gs.apply(this, arguments); };
 });
+
+// ============================================================
+//  OWN PAGES (test): Daily (/globe/), Explore (/globe/explore/) and Archive (/globe/archive/) are three pages. Each
+//  starts in its own mode, and the mode buttons load the other page instead of redrawing this one, so nothing of one
+//  mode (its maps, timers, layers) is left running under another. Explore keeps its group in the link (?region=),
+//  the Archive the puzzle being replayed (?day=), so a reload lands in the same place.
+// ============================================================
+const PG_URL = { normal: '/globe/', practice: '/globe/explore/', archive: '/globe/archive/' };
+const PG_MODE = { explore: 'practice', archive: 'archive' }[window.ENERGLE_PAGE] || 'normal';
+function pgDailyDone() { try { const s = loadDailyState(); return !!(s && s.gameOver); } catch (e) { return false; } }
+if (window.ENERGLE_TEST && globeOn() && !CP_ISO) document.addEventListener('DOMContentLoaded', () => {
+  const _sw = window.switchMode;
+  window.switchMode = function (mode) {
+    if (mode === PG_MODE) return _sw.apply(this, arguments);
+    if (mode === 'practice' && !(pgDailyDone() || (PG_MODE === 'normal' && gameOver))) {     // still locked: the bubble says why
+      const btn = document.querySelector('#mode-nav .mode-btn.locked');
+      if (btn) lockTip(btn, '<strong>Finish today’s daily to unlock Explore.</strong> Then explore every country on the map.', true);
+      return;
+    }
+    const q = new URLSearchParams();
+    if (mode === 'practice' && ATLAS.region && ATLAS.region !== 'all') q.set('region', ATLAS.region);
+    location.href = PG_URL[mode] + (q.toString() ? '?' + q : '');
+  };
+  if (PG_MODE === 'normal') return;
+  const q = new URLSearchParams(location.search);
+  window.initApp = function () {
+    try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) {}
+    try { migrateDailyToHistory(); } catch (e) {}
+    POOL = COUNTRIES;
+    if (PG_MODE === 'practice') {
+      if (!pgDailyDone()) { location.replace(PG_URL.normal); return; }   // Explore opens once today's daily is done
+      const r = q.get('region'); if (r && GLOBE_REGIONS[r]) ATLAS.region = r;
+      MODE = 'practice'; _sw('practice');
+      const c = q.get('c') && COUNTRIES.find(x => x.iso3 === q.get('c'));
+      if (c) { let n = 0; const t = setInterval(() => { if (GLOBE && GLOBE.loaded && GLOBE.loaded()) { clearInterval(t); globeSelect(c); } else if (++n > 80) clearInterval(t); }, 150); }
+    } else {
+      const d = parseInt(q.get('day'), 10);
+      if (d > 0) openArchive(d); else renderArchiveScreen();
+      updateDonePill();
+    }
+    try { loadPodium(); } catch (e) {}
+    try { scheduleAmbientPulse(); } catch (e) {}
+  };
+  if (PG_MODE === 'archive') {               // the link follows the puzzle on screen
+    const url = d => { try { history.replaceState(null, '', PG_URL.archive + (d ? '?day=' + d : '')); } catch (e) {} };
+    const _open = window.openArchive, _list = window.renderArchiveScreen;
+    window.openArchive = function () { const r = _open.apply(this, arguments); url(ARCHIVE_DAY); return r; };
+    window.renderArchiveScreen = function () { const r = _list.apply(this, arguments); url(null); return r; };
+  }
+});
