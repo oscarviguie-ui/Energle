@@ -3665,7 +3665,7 @@ async function trDraw(fit) {
     map.addSource('tr', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addSource('tr-pts', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addLayer({ id: 'tr-arcs', type: 'line', source: 'tr', layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': ['get', 'v'] },
-      paint: { 'line-color': ['get', 'c'], 'line-width': ['get', 'w'], 'line-opacity': 0.78 } }, before);
+      paint: { 'line-color': ['get', 'c'], 'line-width': ['get', 'w'], 'line-opacity': ['interpolate', ['linear'], ['get', 'w'], 0.8, 0.5, 4, 0.75, 13.8, 0.85] } }, before);
     map.addLayer({ id: 'tr-flow', type: 'line', source: 'tr', filter: ['>=', ['get', 'w'], 3], layout: { 'line-cap': 'butt', 'line-join': 'round' },   // dashes on the bigger arcs only
       paint: { 'line-color': '#ffffff', 'line-width': ['max', 1, ['*', ['get', 'w'], 0.3]], 'line-opacity': 0.7, 'line-dasharray': [0, 4, 3] } }, before);
     map.addLayer({ id: 'tr-dots', type: 'circle', source: 'tr-pts', paint: { 'circle-radius': ['get', 'r'], 'circle-color': ['case', ['get', 'home'], '#1a1a1a', '#ffffff'],
@@ -3688,7 +3688,7 @@ async function trDraw(fit) {
   byPair.forEach(list => list.sort((a, b) => b.v - a.v).forEach((f, i) => {
     const partner = F.kind === 'country' ? (f.from === GLOBE_SEL ? f.to : f.from) : (F.kind === 'group' ? (F.home.includes(f.from) ? f.to : f.from) : f.from);
     feats.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: trArc(f.from, f.to, 0.12 + 0.07 * i) },
-      properties: { c: TR_FUEL[f.fuel] ? TR_FUEL[f.fuel][1] : '#888', w: +(1.2 + 10 * Math.sqrt(f.v / max)).toFixed(2), v: f.v, fuel: f.fuel, from: f.from.name, to: f.to.name, partner: partner.iso3 } });
+      properties: { c: TR_FUEL[f.fuel] ? TR_FUEL[f.fuel][1] : '#888', w: +(0.8 + 13 * Math.pow(f.v / max, 0.9)).toFixed(2), v: f.v, fuel: f.fuel, from: f.from.name, to: f.to.name, partner: partner.iso3 } });
   }));
   // the places: the picked country (or the group's members) dark, partners white, sized by what passes through them
   const tot = new Map(); F.flows.forEach(f => [f.from, f.to].forEach(c => tot.set(c, (tot.get(c) || 0) + f.v)));
