@@ -209,9 +209,10 @@ def build(raw, game, log=print):
             missing['trade'] = ['baci']
 
         # ---- Electricity Trade: ENTSO-E in Europe, else EIA totals split by BACI partner shares ----
-        nb, src, year = None, None, None
+        nb, src, year, full = None, None, None, []
         if en and en.get('neighbours'):
-            nb = [[iso2.get(p, '').upper() or 'OTHER', _name(p, countries), a, x] for p, a, x in en['neighbours'][:6]]
+            full = [[iso2.get(p, '').upper() or 'OTHER', _name(p, countries), a, x] for p, a, x in en['neighbours']]
+            nb = full[:6]
             src, year = 'entsoe', en.get('year')
         elif e.get('elec'):
             t = e['elec']; shares = b.get('elec', {})
@@ -237,10 +238,13 @@ def build(raw, game, log=print):
             if not parts and (t.get('imp') or t.get('exp')):
                 nb.append(['OTHER', 'Neighbours', r(t.get('imp') or 0, 2), r(t.get('exp') or 0, 2)])
             nb.sort(key=lambda n: (n[0] == 'OTHER', -(n[2] + n[3])))
+            full = nb
             nb = nb[:6]
             src, year = 'eia+baci', t.get('year')
         if nb is not None:
             C['elec'] = {'year': year, 'NB': nb, 'source': src}
+            if len(full) > len(nb):              # every neighbour, for the map's power lines (the card keeps its six)
+                C['elec']['ALL'] = [n for n in full if n[0] != 'OTHER']
             cards.append('market')
         else:
             missing['market'] = ['eia']
