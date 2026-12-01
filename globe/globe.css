@@ -1648,3 +1648,27 @@ body.ex-test .gl-shade-x { position: absolute; top: 5px; right: 5px; width: 18px
 .tr-legend .tr-sub { max-width: 360px; }
 /* both keys at once: the trade key leaves room for the colour key on its right */
 body.ex-test .gl-wrap:has(.gl-shade:not([hidden])) .tr-legend { max-width: calc(100% - 230px); }
+
+/* new until 15 Dec: the Trade flows button and Final energy's sources glow; then the sources glow with the
+   electricity sources while the map's tip is open */
+@keyframes fxGlow { 0%, 70%, 100% { box-shadow: 0 1px 4px rgba(0,0,0,.18); } 25%, 40% { box-shadow: 0 0 0 2.5px #f5a623, 0 0 16px 4px rgba(245,166,35,.6); } }
+@keyframes fxTile { 0%, 72%, 100% { box-shadow: none; } 22%, 36% { box-shadow: 0 0 0 2px #f5a623, 0 0 14px 3px rgba(245,166,35,.5); } }
+body.fx-new.at-globe .ex-trade:not([aria-pressed="true"]) { animation: fxGlow 3.2s ease-in-out infinite; }
+body.fx-new.at-globe #use-card .uc-tile.is-src { animation: fxTile 6.4s ease-in-out infinite; }
+body.at-globe.gl-hint-open:not(.fx-new) #use-card .uc-tile.is-src { animation: fxTile 3.2s ease-in-out infinite; animation-delay: 2.5s; }
+body.at-globe #use-card .uc-tile[data-si="1"] { animation-delay: .25s; } body.at-globe #use-card .uc-tile[data-si="2"] { animation-delay: .5s; }
+body.at-globe #use-card .uc-tile[data-si="3"] { animation-delay: .75s; } body.at-globe #use-card .uc-tile[data-si="4"] { animation-delay: 1s; }
+body.at-globe #use-card .uc-tile[data-si="5"] { animation-delay: 1.25s; }
+body.at-globe.gl-hint-open:not(.fx-new) #use-card .uc-tile[data-si="1"] { animation-delay: 2.75s; } body.at-globe.gl-hint-open:not(.fx-new) #use-card .uc-tile[data-si="2"] { animation-delay: 3s; }
+body.at-globe.gl-hint-open:not(.fx-new) #use-card .uc-tile[data-si="3"] { animation-delay: 3.25s; } body.at-globe.gl-hint-open:not(.fx-new) #use-card .uc-tile[data-si="4"] { animation-delay: 3.5s; }
+body.at-globe.gl-hint-open:not(.fx-new) #use-card .uc-tile[data-si="5"] { animation-delay: 3.75s; }
+/* "Show on map" on the daily page's Fuel trade and Final energy cards, once the puzzle is over */
+.fx-map { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; padding: 4px 10px; border: 1px solid #e3ddcc; border-radius: 999px; background: #fff;
+  color: #1a1a1a; font: inherit; font-size: .72rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.fx-map:hover { border-color: #f5a623; background: #fff7e6; }
+.ic-head .fx-map { margin-left: auto; margin-right: 8px; }
+body.fx-new .fx-map { animation: fxHop 4.5s ease-in-out 1.2s infinite, fxGlow 4.5s ease-in-out 1.2s infinite; }
+@keyframes fxHop { 0%, 76%, 100% { translate: 0 0; } 81% { translate: 0 -5px; } 86% { translate: 0 0; } 90% { translate: 0 -2px; } 94% { translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) { body.fx-new .ex-trade, body.fx-new #use-card .uc-tile, body #use-card .uc-tile, body.fx-new .fx-map { animation: none !important; } }
+#use-card .uc-head > .fx-map { margin-left: 8px; align-self: center; flex: none; }
+@media (max-width: 640px) { #use-card .uc-head:has(> .fx-map) > .sec-line { flex: 1 1 0; min-width: 12px; } }

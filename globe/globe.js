@@ -2777,7 +2777,7 @@ function ucRender() {
   const top = sh.indexOf(Math.max(...sh));
   const tile = i => {
     const s = secs[i], nr = gapHere.includes(i), diff = Math.round((sh[i] - ws[i]) * 100);
-    return '<div class="uc-tile' + (i === top ? ' is-top' : '') + '" data-si="' + i + '" style="--c:' + s.c + '" title="' + s.tip + '">'
+    return '<div class="uc-tile' + (i === top ? ' is-top' : '') + (UC_MODE === 's' ? ' is-src' : '') + '" data-si="' + i + '" style="--c:' + s.c + '" title="' + s.tip + '">'
       + '<span class="uc-ic">' + ucIcon(s) + '</span>'
       + '<span class="uc-pc">' + (nr ? '—' : ucPct(sh[i])) + '</span>'
       + '<span class="uc-nm">' + s.k + '</span>'
@@ -3946,4 +3946,93 @@ if (window.ENERGLE_TEST && globeOn()) document.addEventListener('DOMContentLoade
   window.globeTab = function (t) { const r = _tab.apply(this, arguments); fromTab(GLOBE_TAB_NAME); return r; };
   // a tap on a trade tab itself (also the one already open, after the layer was closed): the same, Fuel or Power alike
   document.addEventListener('click', e => { const tb = e.target.closest && e.target.closest('#gl-tabs .gl-tab'); if (tb) setTimeout(() => fromTab(tb.textContent), 0); });
+});
+
+// ============================================================
+//  EXPLORE (test): THE GROUP GOVERNS THE COLOURS TOO. A source picked to colour the map (Final energy or electricity)
+//  colours only the selected group's countries, its scale fitted to them; changing group recolours. With a country
+//  picked, the group menu reads "Country".
+// ============================================================
+function exGroupOnly(sh) {
+  if (!window.ENERGLE_TEST || !GLOBE_REGION || GLOBE_REGION === 'all' || !Array.isArray(sh)) return sh;
+  const g = groupOf(GLOBE_REGION), ok = new Set(COUNTRIES.filter(g.test).map(c => c.iso3));
+  return sh.filter(x => ok.has(x[0]));
+}
+if (window.ENERGLE_TEST) document.addEventListener('DOMContentLoaded', () => {
+  ['globeShares', 'ucShares'].forEach(fn => { const _f = window[fn]; if (typeof _f === 'function') window[fn] = function () { return exGroupOnly(_f.apply(this, arguments)); }; });
+  const _ms = window.globeMoreSync;
+  if (typeof _ms === 'function') window.globeMoreSync = function () {
+    const r = _ms.apply(this, arguments);
+    const btn = document.querySelector('.gl-overflow .gl-more-btn');
+    if (btn && GLOBE_SEL) { btn.firstChild.textContent = 'Country '; btn.setAttribute('aria-pressed', 'true'); }
+    return r;
+  };
+  let selK = null;
+  setInterval(() => {
+    const sk = GLOBE_SEL ? GLOBE_SEL.iso3 : '';
+    if (sk !== selK) { selK = sk; try { globeMoreSync(); } catch (e) {} }
+  }, 300);
+  // picking a group no longer stops the colouring: it recolours for the group
+  const _gr = window.globeRegion;
+  window.globeRegion = function (r) {
+    const fe = UC_SHADE && String(GLOBE_SHADE || '').startsWith('fe:') ? { kind: UC_SHADE.kind, i: UC_SHADE.i } : null;
+    const el = !fe && GLOBE_SHADE ? GLOBE_SHADE : null, keep = (fe || el) && !String(r).startsWith('src_');
+    if (keep) GLOBE_SHADE = null;
+    const out = _gr.apply(this, arguments);
+    if (keep) setTimeout(() => { try {
+      if (fe) { UC_SHADE = null; ucShadeMap(fe.kind, fe.i); }
+      else { globeShade(el); globeShadeRelock(); }
+    } catch (e) {} }, 60);
+    return out;
+  };
+});
+
+// ============================================================
+//  NEW, AND SAYING SO (test). Until 15 Dec the Trade flows button glows, and so do Final energy's sources (they colour
+//  the map). After that the sources keep glowing, less often: with the electricity sources, while the map's tip is open.
+//  On the daily page, once the puzzle is over, the Fuel trade and Final energy cards get a "Show on map" button that
+//  opens Explore on the country with that layer on (hopping now and then until 15 Dec).
+// ============================================================
+const FX_NEW_UNTIL = Date.UTC(2026, 11, 15);
+if (window.ENERGLE_TEST) document.body && document.body.classList.toggle('fx-new', Date.now() < FX_NEW_UNTIL);
+if (window.ENERGLE_TEST) document.addEventListener('DOMContentLoaded', () => document.body.classList.toggle('fx-new', Date.now() < FX_NEW_UNTIL));
+function fxSolved() { return typeof gameOver !== 'undefined' && gameOver && typeof target !== 'undefined' && target && target.iso3 && !document.body.classList.contains('at-globe') && (typeof practiceUnlocked !== 'function' || practiceUnlocked()); }
+async function fxShowOnMap(what) {
+  const c = COUNTRIES.find(x => x.iso3 === target.iso3); if (!c) return;
+  if (typeof practiceUnlocked === 'function' && !practiceUnlocked()) return;
+  await switchMode('practice');
+  const t0 = Date.now(), ready = () => GLOBE && GLOBE.style && GLOBE.style._loaded && document.body.classList.contains('at-globe');
+  while (!ready() && Date.now() - t0 < 8000) await new Promise(r => setTimeout(r, 150));
+  globeSelect(c);
+  if (what === 'trade') { TR.kind = 'fuel'; TR.side = 'both'; TR.fuel = null; TR.auto = false; setTimeout(() => trSet(true, true), 400); return; }
+  // final energy: colour the map by the country's biggest source
+  while ((!UC_DATA || !document.getElementById('use-card')) && Date.now() - t0 < 10000) await new Promise(r => setTimeout(r, 150));
+  let best = 0, bv = -1;
+  for (let i = 0; i < UC_SOURCES.length; i++) { const v = ((ucShares('s', i) || []).find(x => x[0] === c.iso3) || [])[1] || 0; if (v > bv) { bv = v; best = i; } }
+  setTimeout(() => { UC_SHADE = null; ucShadeMap('s', best); }, 600);
+}
+function fxMapButtons() {
+  const on = fxSolved();
+  const place = (host, what) => {
+    if (!host) return; let b = host.querySelector('.fx-map');
+    if (!on) { if (b) b.remove(); return; }
+    if (b) return;
+    b = document.createElement('button'); b.type = 'button'; b.className = 'fx-map'; b.dataset.what = what;
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Show on map';
+    host.appendChild(b);
+  };
+  const ph = matchMedia('(max-width: 640px)').matches, uc = document.querySelector('#use-card .uc-head');
+  const trade = [...document.querySelectorAll('#clue-cards .ic-card')].find(cd => cd.querySelector('.ft-wrap'));
+  const th = trade && trade.querySelector('.ic-head');
+  place(th, 'trade');
+  const tb = th && th.querySelector('.fx-map'), cost = th && th.querySelector('.ic-cost');   // before the card's cost badge, at the right
+  if (tb && cost && tb.nextElementSibling !== cost) cost.before(tb);
+  place(uc && (ph ? uc : uc.querySelector('.uc-ctrls')), 'fe');
+  const fb = uc && uc.querySelector(':scope > .fx-map'), tt = uc && (uc.querySelector(':scope > .sec-line') || uc.querySelector('.uc-title'));   // phone: end of the title's row
+  if (fb && tt && fb.previousElementSibling !== tt) tt.after(fb);
+}
+if (window.ENERGLE_TEST) document.addEventListener('DOMContentLoaded', () => {
+  let q = 0;
+  new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; fxMapButtons(); }); }).observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.fx-map'); if (b) { e.preventDefault(); e.stopPropagation(); fxShowOnMap(b.dataset.what); } }, true);
 });
