@@ -1654,14 +1654,16 @@ body.ex-test .gl-wrap:has(.gl-shade:not([hidden])) .tr-legend { max-width: calc(
 @keyframes fxGlow { 0%, 70%, 100% { box-shadow: 0 1px 4px rgba(0,0,0,.18); } 25%, 40% { box-shadow: 0 0 0 2.5px #f5a623, 0 0 16px 4px rgba(245,166,35,.6); } }
 @keyframes fxTile { 0%, 72%, 100% { box-shadow: none; } 22%, 36% { box-shadow: 0 0 0 2px #f5a623, 0 0 14px 3px rgba(245,166,35,.5); } }
 body.fx-new.at-globe .ex-trade:not([aria-pressed="true"]) { animation: fxGlow 3.2s ease-in-out infinite; }
-body.fx-new.at-globe #use-card .uc-tile.is-src { animation: fxTile 6.4s ease-in-out infinite; }
-body.at-globe.gl-hint-open:not(.fx-new) #use-card .uc-tile.is-src { animation: fxTile 3.2s ease-in-out infinite; animation-delay: 2.5s; }
-body.at-globe #use-card .uc-tile[data-si="1"] { animation-delay: .25s; } body.at-globe #use-card .uc-tile[data-si="2"] { animation-delay: .5s; }
-body.at-globe #use-card .uc-tile[data-si="3"] { animation-delay: .75s; } body.at-globe #use-card .uc-tile[data-si="4"] { animation-delay: 1s; }
-body.at-globe #use-card .uc-tile[data-si="5"] { animation-delay: 1.25s; }
-body.at-globe.gl-hint-open:not(.fx-new) #use-card .uc-tile[data-si="1"] { animation-delay: 2.75s; } body.at-globe.gl-hint-open:not(.fx-new) #use-card .uc-tile[data-si="2"] { animation-delay: 3s; }
-body.at-globe.gl-hint-open:not(.fx-new) #use-card .uc-tile[data-si="3"] { animation-delay: 3.25s; } body.at-globe.gl-hint-open:not(.fx-new) #use-card .uc-tile[data-si="4"] { animation-delay: 3.5s; }
-body.at-globe.gl-hint-open:not(.fx-new) #use-card .uc-tile[data-si="5"] { animation-delay: 3.75s; }
+/* one pulse for both sets of sources (Final energy's tiles, the electricity legend), fired together by fxPulse() in
+   globe.js: every 12 s until 15 Dec, then every 30 s; never while a source already colours the map */
+@keyframes fxPulse { 0%, 100% { box-shadow: none; } 30%, 55% { box-shadow: 0 0 0 2px #f5a623, 0 0 14px 3px rgba(245,166,35,.5); } }
+body.ex-test.at-globe #legend-shared .lg-items .legend-item, body.ex-test.at-globe #use-card .uc-tile.is-src { animation: none; }
+body.ex-test.at-globe.fx-pulse #legend-shared .lg-items .legend-item, body.ex-test.at-globe.fx-pulse #use-card .uc-tile.is-src { animation: fxPulse 2.2s ease-in-out both; }
+body.ex-test.at-globe.fx-pulse #legend-shared .lg-items .legend-item:nth-child(2), body.ex-test.at-globe.fx-pulse #use-card .uc-tile.is-src[data-si="1"] { animation-delay: .12s; }
+body.ex-test.at-globe.fx-pulse #legend-shared .lg-items .legend-item:nth-child(3), body.ex-test.at-globe.fx-pulse #use-card .uc-tile.is-src[data-si="2"] { animation-delay: .24s; }
+body.ex-test.at-globe.fx-pulse #legend-shared .lg-items .legend-item:nth-child(4), body.ex-test.at-globe.fx-pulse #use-card .uc-tile.is-src[data-si="3"] { animation-delay: .36s; }
+body.ex-test.at-globe.fx-pulse #legend-shared .lg-items .legend-item:nth-child(5), body.ex-test.at-globe.fx-pulse #use-card .uc-tile.is-src[data-si="4"] { animation-delay: .48s; }
+body.ex-test.at-globe.fx-pulse #legend-shared .lg-items .legend-item:nth-child(n+6), body.ex-test.at-globe.fx-pulse #use-card .uc-tile.is-src[data-si="5"] { animation-delay: .6s; }
 /* "Show on map" on the daily page's Fuel trade and Final energy cards, once the puzzle is over */
 .fx-map { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; padding: 4px 10px; border: 1px solid #e3ddcc; border-radius: 999px; background: #fff;
   color: #1a1a1a; font: inherit; font-size: .72rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
@@ -1669,7 +1671,7 @@ body.at-globe.gl-hint-open:not(.fx-new) #use-card .uc-tile[data-si="5"] { animat
 .ic-head .fx-map { margin-left: auto; margin-right: 8px; }
 body.fx-new .fx-map { animation: fxHop 4.5s ease-in-out 1.2s infinite, fxGlow 4.5s ease-in-out 1.2s infinite; }
 @keyframes fxHop { 0%, 76%, 100% { translate: 0 0; } 81% { translate: 0 -5px; } 86% { translate: 0 0; } 90% { translate: 0 -2px; } 94% { translate: 0 0; } }
-@media (prefers-reduced-motion: reduce) { body.fx-new .ex-trade, body.fx-new #use-card .uc-tile, body #use-card .uc-tile, body.fx-new .fx-map { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { body.fx-new .ex-trade, body #use-card .uc-tile, body #legend-shared .legend-item, body.fx-new .fx-map { animation: none !important; } }
 #use-card .uc-head > .fx-map { margin-left: 8px; align-self: center; flex: none; }
 @media (max-width: 640px) { #use-card .uc-head:has(> .fx-map) > .sec-line { flex: 1 1 0; min-width: 12px; } }
 /* the daily map (test): trade flows or Final energy's colours, opened from the cards' "Show on map" */
@@ -1687,3 +1689,23 @@ body.ex-test #gm-card .gm-shade { left: 8px; right: auto; bottom: 14px; max-widt
   #gm-card .tr-legend { bottom: 10px; font-size: .62rem; padding: 5px 8px 6px; }
   body.ex-test #gm-card .gm-shade { bottom: 10px; font-size: .62rem; padding: 5px 26px 6px 8px; }
 }
+
+/* Explore, wide screens: the profile pane fills the map's height; the charts take what is left, so nothing is left
+   empty under the source legend */
+@media (min-width: 1100px) {
+  body.ex-rowlock.at-globe #gl-pane-profile:not([hidden]) { flex: 1 1 auto; }
+  body.ex-rowlock.at-globe .gl-side #gl-pane-profile > #charts-section { flex: 1 0 auto; }
+  body.ex-rowlock.at-globe .gl-side #charts-section > #chart-left, body.ex-rowlock.at-globe .gl-side #charts-section > #chart-right { display: flex; flex-direction: column; }
+  body.ex-rowlock.at-globe .gl-side #line-wrapper, body.ex-rowlock.at-globe .gl-side #bar-wrapper { flex: 1 0 auto; }
+}
+/* the trade key: the data's year flagged as elsewhere; why boe/d and $ differ; which countries an electricity source keeps */
+.tr-legend .tr-yr { font-weight: 800; }
+.tr-legend .tr-yr.is-off { color: #9b3b36; cursor: help; }
+.tr-q { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; margin-left: 4px; border: 1px solid #d6d0c0; border-radius: 50%;
+  font-size: .62rem; font-weight: 700; color: #777; background: #fff; cursor: help; flex: none; }
+.tr-q:hover, .tr-q:focus { color: #1a1a1a; border-color: #1a1a1a; outline: none; }
+.tr-qt { display: none; position: absolute; left: 0; bottom: calc(100% + 6px); white-space: nowrap; padding: 5px 9px; border-radius: 7px;
+  background: #1a1a1a; color: #fff; font-size: .62rem; font-weight: 500; line-height: 1.3; z-index: 5; pointer-events: none; }
+.tr-q:hover .tr-qt, .tr-q:focus .tr-qt { display: block; }
+.tr-src { display: flex; align-items: center; gap: 6px; font-size: .92em; font-weight: 600; color: #1a1a1a; }
+.tr-src i { width: 9px; height: 9px; border-radius: 2px; flex: none; }

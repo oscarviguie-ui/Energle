@@ -3607,6 +3607,14 @@ const TR_W = (k, add = 0) => ['interpolate', ['linear'], ['zoom'], ...[[0, 0.85]
 const TR_FUELS = ['crude', 'refined', 'gas', 'lng', 'coal'];
 const trOnly = () => TR.peek ? new Set([TR.peek]) : TR.fuel ? new Set(TR.fuel) : null;
 // a fuel's place in the Final energy card's sources (Oil, Natural gas, Coal), and back
+// an electricity source colouring Explore's map (the legend's Gas, Nuclear...) narrows electricity trade to the countries
+// that make at least 5% of their power from it
+const TR_SRC_MIN = 0.05;
+const trSrc = () => !TR_DAILY && typeof GLOBE_SHADE !== 'undefined' && GLOBE_SHADE && !String(GLOBE_SHADE).startsWith('fe:') ? GLOBE_SHADE : null;
+function trSrcMap(src) {
+  const cat = typeof CATEGORIES !== 'undefined' ? CATEGORIES.find(c => c.key === src) : null, keys = cat ? cat.members : [src];
+  return new Map(COUNTRIES.map(c => { const d = (ALL_DATA[c.name].years || {})[c.latestYear] || {}; const v = keys.reduce((a, k) => a + (d[k] || 0), 0); return [c.iso3, d.Total > 0 ? v / d.Total : 0]; }));
+}
 const TR_TO_SRC = { crude: 0, refined: 0, gas: 1, lng: 1, coal: 2 }, TR_FROM_SRC = { 0: ['crude', 'refined'], 1: ['gas', 'lng'], 2: ['coal'] };
 function trEcho(k) {        // light up the fuel on the Fuel trade card and its source on the Final energy card (k null: clear)
   const card = [...document.querySelectorAll('#clue-cards .ic-card')].find(c => c.querySelector('.ft-wrap'));
@@ -3668,7 +3676,8 @@ function trFlows() {
 // electricity: each country's neighbours, [a2, name, imports TWh, exports TWh] (ENTSO-E in Europe, EIA and BACI elsewhere)
 function trNB(c) { const e = CARDS_DATA && CARDS_DATA.countries && CARDS_DATA.countries[c.iso3] && CARDS_DATA.countries[c.iso3].elec; return e && e.NB ? (e.ALL ? Object.assign({}, e, { NB: e.ALL }) : e) : null; }   // ALL: every neighbour (the card shows six)
 function trPowerFlows() {
-  const out = [], add = (from, to, v) => { if (from && to && from !== to && v > 0) out.push({ from, to, fuel: 'power', v }); };
+  const src = trSrc(), sm = src ? trSrcMap(src) : null, uses = c => !sm || (sm.get(c.iso3) || 0) >= TR_SRC_MIN;
+  const out = [], add = (from, to, v) => { if (from && to && from !== to && v > 0 && (uses(from) || uses(to))) out.push({ from, to, fuel: 'power', v }); };
   const sel = trS(), rid = trR(), want = sd => TR.side === sd || TR.side === 'both';
   if (sel) {
     const e = trNB(sel);
@@ -3863,6 +3872,12 @@ function trTapHint(p) {
   const c = COUNTRIES.find(x => x.iso3 === p.partner);
   return TR_TOUCH() && c && (!trS() || c.iso3 !== trS().iso3) ? '<div class="tr-taphint">Tap again to go to ' + escHtml(c.name) + '</div>' : '';
 }
+let TR_REF = null;
+function trRefYear() {
+  if (TR_REF) return TR_REF;
+  const n = new Map(); COUNTRIES.forEach(c => n.set(c.latestYear, (n.get(c.latestYear) || 0) + 1));
+  return (TR_REF = [...n.entries()].sort((a, b) => b[1] - a[1])[0][0]);
+}
 function trLegend(F) {
   const wrap = document.querySelector(TR_DAILY ? '#gm-card .gm-wrap' : '.gl-wrap'); if (!wrap) return;
   let el = document.getElementById('tr-legend');
@@ -3879,12 +3894,18 @@ function trLegend(F) {
   const kseg = (k, l) => '<button type="button" data-tr-kind="' + k + '" aria-pressed="' + (TR.kind === k) + '">' + l + '</button>';
   const bt = document.getElementById('ex-trade'); if (bt && bt.dataset.kind !== TR.kind) { bt.dataset.kind = TR.kind; bt.querySelector('.tr-ico').outerHTML = trIcon(); }
   el.classList.toggle('is-open', !!TR.open);
-  el.innerHTML = '<div class="tr-h"><span class="tr-seg tr-kind">' + kseg('fuel', 'Fuels') + kseg('power', 'Electricity') + '</span><span>' + escHtml(F.title) + (F.year ? ' · ' + F.year : '') + '</span>'
+  // the year in red with a ! when it isn't the electricity data's year (the selected country's, else most countries'), as elsewhere
+  const ref = String(trS() ? trS().latestYear : trRefYear()), yr = F.year ? String(F.year) : '';
+  const yH = !yr ? '' : ' · ' + (yr !== ref ? '<b class="tr-yr is-off" title="Not the same year as the electricity data (' + ref + ')">' + yr + '<span class="cd-bang" aria-hidden="true">!</span></b>' : yr);
+  const src = TR.kind === 'power' ? trSrc() : null;
+  const srcH = src ? '<div class="tr-src"><i style="background:' + colorOf(src) + '"></i>Only countries making ≥' + Math.round(TR_SRC_MIN * 100) + '% of their power from ' + escHtml(src.toLowerCase()) + '</div>' : '';
+  const why = '<span class="tr-q" tabindex="0" role="button" aria-label="Why boe/d and $ differ">?<span class="tr-qt" role="tooltip">boe/d counts energy, $ counts value: gas and coal cost less per boe</span></span>';
+  el.innerHTML = '<div class="tr-h"><span class="tr-seg tr-kind">' + kseg('fuel', 'Fuels') + kseg('power', 'Electricity') + '</span><span>' + escHtml(F.title) + yH + '</span>'
     + '<button type="button" class="tr-more" aria-label="More options" aria-expanded="' + !!TR.open + '"><svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'
     + '<button type="button" class="tr-x" aria-label="Hide trade flows">×</button></div>'
-    + '<div class="tr-sub">' + sub + '</div>'
+    + srcH + '<div class="tr-sub">' + (src && !F.flows.length ? 'No electricity trade involving these countries' : sub) + '</div>'
     + '<div class="tr-ctl">' + (F.kind !== 'world' && !F.within ? '<span class="tr-seg">' + seg('in', TR.kind === 'power' ? 'Imports' : 'Buys') + seg('out', TR.kind === 'power' ? 'Exports' : 'Sells') + seg('both', 'Both') + '</span>' : '')
-    + (TR.kind === 'power' ? '<span class="tr-unit">TWh a year · both directions</span>' : '<span class="tr-seg">' + ['boe', 'usd'].map(u => '<button type="button" data-tr-unit="' + u + '" aria-pressed="' + (TR.unit === u) + '">' + (u === 'usd' ? '$' : 'boe/d') + '</button>').join('') + '</span>') + '</div>'
+    + (TR.kind === 'power' ? '<span class="tr-unit">TWh a year · both directions</span>' : '<span class="tr-seg">' + ['boe', 'usd'].map(u => '<button type="button" data-tr-unit="' + u + '" aria-pressed="' + (TR.unit === u) + '">' + (u === 'usd' ? '$' : 'boe/d') + '</button>').join('') + '</span>' + why) + '</div>'
     + '<div class="tr-key">' + (TR.kind === 'power'
       ? (F.kind === 'world' || F.within ? '<span><i class="tr-grad-sw"></i>From exporter to importer</span>'
         : '<span><i style="background:' + TR_FUEL.pin[1] + '"></i>Imports</span><span><i style="background:' + TR_FUEL.pout[1] + '"></i>Exports</span>')
@@ -3902,6 +3923,14 @@ function trIcon() {
     + '<circle cx="20.5" cy="3.5" r="1.9" fill="#fff" stroke="#1a1a1a" stroke-width="1"/><circle cx="20.5" cy="10" r="1.6" fill="#fff" stroke="#1a1a1a" stroke-width="1"/>'
     + '<circle cx="19.5" cy="16.4" r="1.3" fill="#fff" stroke="#1a1a1a" stroke-width="1"/><circle cx="4" cy="14" r="2.4" fill="currentColor" stroke="#fff" stroke-width="1"/></svg>';
 }
+if (window.ENERGLE_TEST) document.addEventListener('DOMContentLoaded', () => {
+  const _gsh = window.globeShade; if (typeof _gsh !== 'function') return;
+  window.globeShade = function () {
+    const was = trSrc(), r = _gsh.apply(this, arguments), now = trSrc();
+    if (TR.on && !TR_DAILY && now !== was) { if (now) { TR.kind = 'power'; TR.fuel = null; } trDraw(false); }
+    return r;
+  };
+});
 if (typeof window !== 'undefined') document.addEventListener('DOMContentLoaded', () => {
   const _sh = window.ucShadeMap; if (typeof _sh !== 'function') return;
   window.ucShadeMap = function (kind, i) {
@@ -3915,7 +3944,7 @@ if (typeof window !== 'undefined') document.addEventListener('DOMContentLoaded',
     return r;
   };
 });
-function trSet(on, fit) { TR.on = !!on; if (!on) { TR.fuel = null; TR.peek = null; } TR.k = (trS() ? trS().iso3 : '') + '|' + trR() + '|' + (document.body.classList.contains('at-globe') ? 1 : 0); const b = document.getElementById('ex-trade'); if (b) b.setAttribute('aria-pressed', String(TR.on && !TR.auto)); document.body.classList.toggle('tr-on', TR.on); trDraw(fit); }
+function trSet(on, fit) { if (on && !TR.on && trSrc()) { TR.kind = 'power'; TR.fuel = null; } TR.on = !!on; if (!on) { TR.fuel = null; TR.peek = null; } TR.k = (trS() ? trS().iso3 : '') + '|' + trR() + '|' + (document.body.classList.contains('at-globe') ? 1 : 0); const b = document.getElementById('ex-trade'); if (b) b.setAttribute('aria-pressed', String(TR.on && !TR.auto)); document.body.classList.toggle('tr-on', TR.on); trDraw(fit); }
 if (window.ENERGLE_TEST && globeOn()) document.addEventListener('DOMContentLoaded', () => {
   // Explore's map area is rebuilt each time it opens: put the button back whenever it is missing
   const addBtn = () => {
@@ -4080,7 +4109,7 @@ function fxMapButtons(sync) {
   place(th, 'trade');
   const tb = th && th.querySelector('.fx-map'), cost = th && th.querySelector('.ic-cost');   // before the card's cost badge, at the right
   if (tb && cost && tb.nextElementSibling !== cost) cost.before(tb);
-  place(uc && (ph ? uc : uc.querySelector('.uc-ctrls')), 'fe');
+  document.querySelectorAll('#use-card .fx-map').forEach(b => b.remove());   // Final energy: no map button (its colours are Explore's)
   const fb = uc && uc.querySelector(':scope > .fx-map'), tt = uc && (uc.querySelector(':scope > .sec-line') || uc.querySelector('.uc-title'));   // phone: end of the title's row
   if (fb && tt && fb.previousElementSibling !== tt) tt.after(fb);
 }
@@ -4148,4 +4177,18 @@ if (window.ENERGLE_TEST && globeOn() && !CP_ISO) document.addEventListener('DOMC
     window.openArchive = function () { const r = _open.apply(this, arguments); url(ARCHIVE_DAY); return r; };
     window.renderArchiveScreen = function () { const r = _list.apply(this, arguments); url(null); return r; };
   }
+});
+
+// the sources' pulse (test): Final energy's source tiles and the electricity legend glow together, now and then, to show
+// they colour the map. Every 12 s until 15 Dec, every 30 s after; not while a source already colours the map
+if (window.ENERGLE_TEST && globeOn()) document.addEventListener('DOMContentLoaded', () => {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  let last = 0;
+  setInterval(() => {
+    const every = Date.now() < FX_NEW_UNTIL ? 12000 : 30000;
+    if (Date.now() - last < every || document.hidden || !document.body.classList.contains('at-globe') || GLOBE_SHADE) return;
+    last = Date.now();
+    document.body.classList.remove('fx-pulse'); void document.body.offsetWidth; document.body.classList.add('fx-pulse');
+    setTimeout(() => document.body.classList.remove('fx-pulse'), 3200);
+  }, 1000);
 });
