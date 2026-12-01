@@ -3659,11 +3659,13 @@ function trPowerFlows() {
   if (rid && rid !== 'all') {
     const g = groupOf(rid), mem = COUNTRIES.filter(g.test), inG = new Set(mem.map(m => m.iso3));
     let inside = 0, year = null;
+    // electricity: the lines between its members (each once, as the buyer reports it); what crosses its border, one figure
+    let border = 0;
     mem.forEach(m => { const e = trNB(m); if (!e) return; year = year || e.year;
       e.NB.forEach(r => { const p = trA2(r[0]); if (!p) return;
-        if (inG.has(p.iso3)) { inside += r[2] || 0; return; }
-        if (want('in')) add(p, m, r[2]); if (want('out')) add(m, p, r[3]); }); });
-    return { kind: 'group', title: g.name || (globeAggregate(rid) || {}).name || 'Group', year, flows: trPick(out, mem), home: mem, inside };
+        if (inG.has(p.iso3)) { inside += r[2] || 0; add(p, m, r[2]); } else border += (r[2] || 0) + (r[3] || 0); }); });
+    return { kind: 'group', within: true, title: g.name || (globeAggregate(rid) || {}).name || 'Group', year,
+      flows: out.slice().sort((a, b) => b.v - a.v).slice(0, TR_PER_REGION), home: mem, inside, border };
   }
   let year = null;    // the world: each flow once, as its buyer reports it; the 20 biggest of each continent (by the buyer's)
   COUNTRIES.forEach(c => { const e = trNB(c); if (!e) return; year = year || e.year; e.NB.forEach(r => add(trA2(r[0]), c, r[2])); });
@@ -3717,7 +3719,12 @@ async function trDraw(fit) {
     // the world's power lines: each one shades from the exporter's colour to the importer's, as on the card
     map.addLayer({ id: 'tr-grad', type: 'line', source: 'tr', layout: { 'line-cap': 'round', 'line-join': 'round', visibility: 'none' },
       paint: { 'line-width': TR_W(1), 'line-opacity': 0.85, 'line-gradient': ['interpolate', ['linear'], ['line-progress'], 0, TR_FUEL.pout[1], 1, TR_FUEL.pin[1]] } }, before);
-    map.addLayer({ id: 'tr-flow', type: 'line', source: 'tr', filter: ['>=', ['get', 'w'], 4], layout: { 'line-cap': 'butt', 'line-join': 'round' },   // dashes on the bigger arcs only
+    // arrowheads that glide along the bigger arcs, from seller to buyer (positions moved by trAnimate)
+    if (!map.hasImage('tr-arrow')) map.addImage('tr-arrow', trArrowImage(), { pixelRatio: 2 });
+    map.addSource('tr-arw', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addLayer({ id: 'tr-arrows', type: 'symbol', source: 'tr-arw', layout: { 'icon-image': 'tr-arrow', 'icon-size': ['get', 's'], 'icon-rotate': ['get', 'b'],
+      'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true } }, before);
+    map.addLayer({ id: 'tr-flow', type: 'line', source: 'tr', filter: ['==', 1, 0], layout: { 'line-cap': 'butt', 'line-join': 'round', visibility: 'none' },   // (the old running dashes, off)
       paint: { 'line-color': '#ffffff', 'line-width': TR_W(0.3), 'line-opacity': 0.7, 'line-dasharray': [0, 4, 3] } }, before);
     map.addLayer({ id: 'tr-dots', type: 'circle', source: 'tr-pts', paint: { 'circle-radius': ['get', 'r'], 'circle-color': ['case', ['get', 'home'], '#1a1a1a', '#ffffff'],
       'circle-stroke-color': ['case', ['get', 'home'], '#ffffff', '#1a1a1a'], 'circle-stroke-width': 1.5 } }, before);
@@ -3735,7 +3742,7 @@ async function trDraw(fit) {
     map.on('click', e => { if (TR.tip && TR_TOUCH() && !trHitAt(e.point)) { TR.tip = false; TR.tapKey = null; hideTooltip(); } });
   }
   const show = TR.on;
-  ['tr-hit', 'tr-arcs', 'tr-grad', 'tr-flow', 'tr-dots', 'tr-labels'].forEach(id => map.getLayer(id) && map.setLayoutProperty(id, 'visibility', show ? 'visible' : 'none'));
+  ['tr-hit', 'tr-arcs', 'tr-grad', 'tr-arrows', 'tr-dots', 'tr-labels'].forEach(id => map.getLayer(id) && map.setLayoutProperty(id, 'visibility', show ? 'visible' : 'none'));
   trLegend();
   if (!show) { cancelAnimationFrame(TR.raf); TR.raf = 0; return; }
   const F = trFlows(); TR.last = F;
@@ -3745,7 +3752,7 @@ async function trDraw(fit) {
   const feats = [];
   byPair.forEach(list => list.sort((a, b) => b.v - a.v).forEach((f, i) => {
     const partner = F.kind === 'country' ? (f.from === GLOBE_SEL ? f.to : f.from) : (F.kind === 'group' ? (F.home.includes(f.from) ? f.to : f.from) : f.from);
-    const pc = F.kind === 'country' ? (f.to === GLOBE_SEL ? 'pin' : 'pout') : F.kind === 'group' ? (F.home.includes(f.to) ? 'pin' : 'pout') : 'power';
+    const pc = F.kind === 'country' ? (f.to === GLOBE_SEL ? 'pin' : 'pout') : F.kind === 'group' && !F.within ? (F.home.includes(f.to) ? 'pin' : 'pout') : 'power';
     feats.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: trArc(f.from, f.to, 0.12 + 0.07 * i) },
       properties: { c: f.fuel === 'power' ? TR_FUEL[pc][1] : TR_FUEL[f.fuel] ? TR_FUEL[f.fuel][1] : '#888', w: +(1.4 + 20 * Math.pow(f.v / max, 0.9)).toFixed(2), v: f.v, fuel: f.fuel, from: f.from.name, to: f.to.name, partner: partner.iso3 } });
   }));
@@ -3757,12 +3764,12 @@ async function trDraw(fit) {
     return { type: 'Feature', geometry: { type: 'Point', coordinates: [c.lng, c.lat] },
       properties: { r: +(home && F.kind === 'country' ? 6 : F.kind !== 'country' && TR.kind === 'power' ? 1.8 + 3 * Math.sqrt(v / tmax) : 2.5 + 6 * Math.sqrt(v / tmax)).toFixed(1), home, rank: home ? -1 : i, lab: (F.kind === 'country' && home) || i < (F.kind === 'country' ? 10 : 14) ? c.name + (home && F.kind === 'country' ? '' : ' · ' + trFmt(v)) : '' } }; });
   map.getSource('tr').setData({ type: 'FeatureCollection', features: feats }); TR.feats = feats;
-  const grad = TR.kind === 'power' && F.kind === 'world';
+  const grad = TR.kind === 'power' && (F.kind === 'world' || F.within);
   map.setLayoutProperty('tr-grad', 'visibility', grad ? 'visible' : 'none'); map.setLayoutProperty('tr-arcs', 'visibility', grad ? 'none' : 'visible');
   map.getSource('tr-pts').setData({ type: 'FeatureCollection', features: pts });
   trLegend(F);
   if (fit) trFit(F);
-  if (!TR.raf) trAnimate();
+  if (!TR.raf) trAnimate(); else { const src = map.getSource('tr-arw'); if (src) src.setData(trArrows(0)); }
 }
 function trFit(F) {
   const map = GLOBE; if (!map || !F.flows.length) return;
@@ -3781,14 +3788,39 @@ function trFit(F) {
 }
 // the dashes run from seller to buyer (MapLibre's own "ant path" steps)
 const TR_DASH = [[0, 4, 3], [0.5, 4, 2.5], [1, 4, 2], [1.5, 4, 1.5], [2, 4, 1], [2.5, 4, 0.5], [3, 4, 0], [0, 0.5, 3, 3.5], [0, 1, 3, 3], [0, 1.5, 3, 2.5], [0, 2, 3, 2], [0, 2.5, 3, 1.5], [0, 3, 3, 1], [0, 3.5, 3, 0.5]];
+// a white arrowhead with a dark rim, pointing up (north): MapLibre turns it along each arc
+function trArrowImage() {
+  const S = 48, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
+  x.beginPath(); x.moveTo(S / 2, 6); x.lineTo(S - 9, S - 10); x.lineTo(S / 2, S - 19); x.lineTo(9, S - 10); x.closePath();
+  x.lineJoin = 'round'; x.lineWidth = 5; x.strokeStyle = 'rgba(26,26,26,.55)'; x.stroke(); x.fillStyle = '#fff'; x.fill();
+  return x.getImageData(0, 0, S, S);
+}
+// the arrows' places: along each arc wider than 3 px, 1 to 4 of them (by length), all sliding forward together
+function trArrows(phase) {
+  const out = [];
+  (TR.feats || []).forEach(f => {
+    const w = f.properties.w; if (w < 2.5) return;
+    const cs = f.geometry.coordinates, n = cs.length - 1; if (n < 2) return;
+    const len = Math.hypot(cs[n][0] - cs[0][0], cs[n][1] - cs[0][1]), k = Math.max(1, Math.min(4, Math.round(len / 14)));
+    for (let j = 0; j < k; j++) {
+      const t = ((j + phase) / k) % 1, i = Math.min(n - 1, Math.floor(t * n)), a = cs[i], b = cs[i + 1];
+      const lat = a[1] * Math.PI / 180, brg = Math.atan2((b[0] - a[0]) * Math.cos(lat), b[1] - a[1]) * 180 / Math.PI;
+      const fr = t * n - i, edge = Math.min(t, 1 - t);   // they shrink to nothing at the ends, so none pops in or out
+      out.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [a[0] + (b[0] - a[0]) * fr, a[1] + (b[1] - a[1]) * fr] },
+        properties: { b: brg, s: +(Math.min(1, edge * 8) * Math.max(0.5, Math.min(1.15, w / 15))).toFixed(3) } });
+    }
+  });
+  return { type: 'FeatureCollection', features: out };
+}
 function trAnimate() {
-  let i = 0, last = 0;
+  const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let last = 0; const t0 = performance.now();
   const f = now => {
-    const map = GLOBE; if (!TR.on || !map || !map.getLayer('tr-flow')) { TR.raf = 0; return; }
-    if (now - last > 70) { last = now; i = (i + 1) % TR_DASH.length; try { map.setPaintProperty('tr-flow', 'line-dasharray', TR_DASH[i]); } catch (e) {} }
-    TR.raf = requestAnimationFrame(f);
+    const map = GLOBE, src = map && map.getSource('tr-arw'); if (!TR.on || !src) { TR.raf = 0; return; }
+    if (now - last > 40) { last = now; try { src.setData(trArrows(still ? 0.5 : ((now - t0) / 2600) % 1)); } catch (e) {} }
+    TR.raf = still ? 0 : requestAnimationFrame(f);
   };
-  if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) TR.raf = requestAnimationFrame(f);
+  TR.raf = requestAnimationFrame(f);
 }
 function trTip(e) {
   const f = e.features && e.features[0]; if (!f) return; const p = f.properties, F = TR.last; GLOBE.getCanvas().style.cursor = 'pointer';
@@ -3822,6 +3854,7 @@ function trLegend(F) {
   const seg = (k, l) => '<button type="button" data-tr-side="' + k + '" aria-pressed="' + (TR.side === k) + '">' + l + '</button>';
   const what = TR.kind === 'power' ? 'electricity' : 'fuel';
   const sub = F.kind === 'world' ? 'The ' + TR_PER_REGION + ' biggest ' + (TR.kind === 'power' ? 'power lines' : 'fuel flows') + ' into each continent, as each buyer reports them'
+    : F.kind === 'group' && F.within ? (F.flows.length ? 'The ' + TR_PER_REGION + ' biggest lines between its members · ' + trFmt(F.inside) + ' in all' : 'No power lines between its members') + (F.border ? ' · ' + trFmt(F.border) + ' across its border' : '')
     : F.kind === 'group' ? (F.flows.length ? 'The ' + TR_PER_REGION + ' biggest flows across its border' : 'No ' + what + ' trade across its border') + (F.inside ? ' · ' + trFmt(F.inside) + (TR.kind === 'power' ? ' traded between members' : ' bought from each other') : '')
     : (TR.kind === 'power' ? (TR.side === 'in' ? 'Imports ' : TR.side === 'out' ? 'Exports ' : 'Trades ') : (TR.side === 'in' ? 'Buys ' : TR.side === 'out' ? 'Sells ' : 'Trades ')) + trFmt(sum) + ' with ' + new Set(F.flows.map(f => f.from === GLOBE_SEL ? f.to : f.from)).size + ' partners shown';
   const kseg = (k, l) => '<button type="button" data-tr-kind="' + k + '" aria-pressed="' + (TR.kind === k) + '">' + l + '</button>';
@@ -3831,10 +3864,10 @@ function trLegend(F) {
     + '<button type="button" class="tr-more" aria-label="More options" aria-expanded="' + !!TR.open + '"><svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'
     + '<button type="button" class="tr-x" aria-label="Hide trade flows">×</button></div>'
     + '<div class="tr-sub">' + sub + '</div>'
-    + '<div class="tr-ctl">' + (F.kind !== 'world' ? '<span class="tr-seg">' + seg('in', TR.kind === 'power' ? 'Imports' : 'Buys') + seg('out', TR.kind === 'power' ? 'Exports' : 'Sells') + seg('both', 'Both') + '</span>' : '')
+    + '<div class="tr-ctl">' + (F.kind !== 'world' && !F.within ? '<span class="tr-seg">' + seg('in', TR.kind === 'power' ? 'Imports' : 'Buys') + seg('out', TR.kind === 'power' ? 'Exports' : 'Sells') + seg('both', 'Both') + '</span>' : '')
     + (TR.kind === 'power' ? '<span class="tr-unit">TWh a year · both directions</span>' : '<span class="tr-seg">' + ['boe', 'usd'].map(u => '<button type="button" data-tr-unit="' + u + '" aria-pressed="' + (TR.unit === u) + '">' + (u === 'usd' ? '$' : 'boe/d') + '</button>').join('') + '</span>') + '</div>'
     + '<div class="tr-key">' + (TR.kind === 'power'
-      ? (F.kind === 'world' ? '<span><i class="tr-grad-sw"></i>From exporter to importer</span>'
+      ? (F.kind === 'world' || F.within ? '<span><i class="tr-grad-sw"></i>From exporter to importer</span>'
         : '<span><i style="background:' + TR_FUEL.pin[1] + '"></i>Imports</span><span><i style="background:' + TR_FUEL.pout[1] + '"></i>Exports</span>')
       : fuels.map(k => '<span><i style="background:' + TR_FUEL[k][1] + '"></i>' + TR_FUEL[k][0] + '</span>').join('')) + '</div>';
 }
