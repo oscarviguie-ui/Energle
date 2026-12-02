@@ -1647,7 +1647,7 @@ body.ex-test .gl-shade-x { position: absolute; top: 5px; right: 5px; width: 18px
 .tr-legend .tr-seg button { padding: 2px 8px; }
 .tr-legend .tr-sub { max-width: 360px; }
 /* both keys at once: the trade key leaves room for the colour key on its right */
-body.ex-test .gl-wrap:has(.gl-shade:not([hidden])) .tr-legend { max-width: calc(100% - 230px); }
+@media (min-width: 701px) { body.ex-test .gl-wrap:has(.gl-shade:not([hidden])) .tr-legend { max-width: calc(100% - 230px); } }   /* phones stack the two */
 
 /* new until 15 Dec: the Trade flows button and Final energy's sources glow; then the sources glow with the
    electricity sources while the map's tip is open */
@@ -1709,3 +1709,13 @@ body.ex-test #gm-card .gm-shade { left: 8px; right: auto; bottom: 14px; max-widt
 .tr-q:hover .tr-qt, .tr-q:focus .tr-qt { display: block; }
 .tr-src { display: flex; align-items: center; gap: 6px; font-size: .92em; font-weight: 600; color: #1a1a1a; }
 .tr-src i { width: 9px; height: 9px; border-radius: 2px; flex: none; }
+/* Explore (test): the map credits (i) move up under the Trade flows button, so the keys sit on the map's bottom edge
+   (phone: right on the sheet). On a phone the two keys stack, the colour key above the trade key (--tr-h: its height) */
+body.ex-test.at-globe .gl-canvas .maplibregl-ctrl-bottom-right { top: 98px; bottom: auto !important; }
+body.ex-test .gl-shade { bottom: 9px; }
+@media (max-width: 700px) {
+  body.ex-test.at-globe .gl-canvas .maplibregl-ctrl-bottom-right { top: 94px; }
+  body.ex-test.at-globe .tr-legend { bottom: calc(var(--gph-sheet, 90px) + 8px); }
+  body.ex-test.at-globe .gl-shade { bottom: calc(var(--gph-sheet, 90px) + 8px); }
+  body.ex-test.at-globe .gl-wrap:has(.tr-legend) .gl-shade { bottom: calc(var(--gph-sheet, 90px) + 14px + var(--tr-h, 34px)); }
+}

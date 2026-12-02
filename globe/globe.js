@@ -3899,11 +3899,13 @@ function trRefYear() {
   const n = new Map(); COUNTRIES.forEach(c => n.set(c.latestYear, (n.get(c.latestYear) || 0) + 1));
   return (TR_REF = [...n.entries()].sort((a, b) => b[1] - a[1])[0][0]);
 }
+// the trade key's height, for the colour key stacked above it on phones
+const TR_KEY_RO = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(es => es.forEach(e => { const w = e.target.parentElement; if (w) w.style.setProperty('--tr-h', Math.round(e.target.getBoundingClientRect().height) + 'px'); })) : null;
 function trLegend(F) {
   const wrap = document.querySelector(TR_DAILY ? '#gm-card .gm-wrap' : '.gl-wrap'); if (!wrap) return;
   let el = document.getElementById('tr-legend');
   if (!TR.on) { if (el) el.remove(); return; }
-  if (!el) { el = document.createElement('div'); el.id = 'tr-legend'; el.className = 'tr-legend'; wrap.appendChild(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'tr-legend'; el.className = 'tr-legend'; wrap.appendChild(el); if (TR_KEY_RO) TR_KEY_RO.observe(el); }
   if (!F) return;
   const sum = F.flows.reduce((a, f) => a + f.v, 0), fuels = [...new Set(F.flows.map(f => f.fuel))];
   const seg = (k, l) => '<button type="button" data-tr-side="' + k + '" aria-pressed="' + (TR.side === k) + '">' + l + '</button>';
