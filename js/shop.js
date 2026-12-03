@@ -55,7 +55,13 @@ const SHOP = {
     return out;
   }
 };
-function cardHasData(k) { const e = shopEntry(); return !!(e && Array.isArray(e.cards) && e.cards.includes(k)); }
+function cardHasData(k) {
+  const e = shopEntry(); if (!(e && Array.isArray(e.cards) && e.cards.includes(k))) return false;
+  // Electricity Trade with no trade at all (51 countries: islands, and gaps in EIA's figures) draws an empty card:
+  // that is no data, so it opens free (test page for now)
+  if (k === 'market' && window.ENERGLE_TEST) return ((e.elec && e.elec.NB) || []).some(n => (n[2] || 0) + (n[3] || 0) >= 0.05);
+  return true;
+}
 function cellsUsed() { return guesses.length + SHOP.cardCells(); }
 function savedCells(ds) { return (ds && ds.guesses ? ds.guesses.length : 0) + (ds && Array.isArray(ds.cards) ? ds.cards.reduce((a, c) => a + (c.cost || 0), 0) : 0); }
 const guessWord = n => n + ' guess' + (n > 1 ? 'es' : '');
