@@ -1102,6 +1102,67 @@ const NX_LOG = {
   'A smarter daily line-up': ['<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M9 15l2 2 4-4"/>', '#9b3b36', '#f8e8e6', 'Telling grids, no repeats'],
   'Fresh data every month': ['<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 21v-5h-5"/>', '#2f7d5b', '#e5f3ec', 'Ember’s figures refresh on the 1st'],
 };
+// the update timeline's miniature pictures (test), 64 x 44: a small version of what changed
+const NX_PIC = {
+  'Trade flows on the map': 'map:trade',
+  'Explore: the world on a map': 'map:explore',
+  'A new layer: final energy': () => {       // sources flowing into what they are used for
+    const L = [['#c0654a', 13], ['#e8925a', 8], ['#4a4a4a', 5], ['#3d6fd8', 8], ['#5fa55a', 4]], R = [['#8a8378', 15], ['#a7a093', 11], ['#c7c1b4', 12]];
+    let y = 4, out = '', ry = [4, 21, 34], rh = [15, 11, 12], used = [0, 0, 0];
+    L.forEach(([c, h], i) => { const t = [0, 1, 2, 0, 2][i], y2 = ry[t] + used[t] * 0.62; used[t] += h;
+      out += '<path d="M9 ' + y + 'C32 ' + y + ' 32 ' + y2 + ' 55 ' + y2 + 'L55 ' + (y2 + h * 0.62) + 'C32 ' + (y2 + h * 0.62) + ' 32 ' + (y + h) + ' 9 ' + (y + h) + 'Z" fill="' + c + '" opacity=".55"/>'
+        + '<rect x="4" y="' + y + '" width="5" height="' + h + '" fill="' + c + '"/>'; y += h + 0.6; });
+    R.forEach(([c, h], i) => { out += '<rect x="55" y="' + ry[i] + '" width="5" height="' + rh[i] + '" fill="' + c + '"/>'; });
+    return out;
+  },
+  'Clue Shop from round 1': () => '<rect x="20" y="5" width="24" height="34" rx="3" fill="#fff" stroke="#2f7d5b" stroke-width="1.2"/><circle cx="28" cy="13" r="3.2" fill="#f5c542"/>'
+    + '<rect x="24" y="20" width="16" height="3" rx="1" fill="#9fd3b8"/><rect x="24" y="25" width="11" height="3" rx="1" fill="#9fd3b8"/><rect x="24" y="30" width="14" height="3" rx="1" fill="#9fd3b8"/>'
+    + '<circle cx="45" cy="9" r="6" fill="#2f7d5b"/><text x="45" y="11.6" font-size="7.5" font-weight="700" fill="#fff" text-anchor="middle" font-family="inherit">1</text>',
+  'Fuel trade in barrels a day': () => [['#6b4a2b', 34, 24], ['#3f86b8', 22, 30], ['#4a4a4a', 28, 14], ['#d9773f', 16, 20]].map(([c, a, b], i) =>
+      '<rect x="6" y="' + (6 + i * 9) + '" width="' + a + '" height="6" rx="1.5" fill="' + c + '" opacity=".35"/><rect x="6" y="' + (6 + i * 9) + '" width="' + b + '" height="6" rx="1.5" fill="' + c + '"/>').join('')
+    + '<path d="M50 7h8c.8 3 .8 27 0 30h-8c-.8-3-.8-27 0-30z" fill="#fff" stroke="#6b4a2b" stroke-width="1.1"/><path d="M49.6 15h8.8M49.6 29h8.8" stroke="#6b4a2b" stroke-width="1.1"/>',
+  'The Clue Shop is open': () => [[-14, '#f5c542'], [0, '#3d7be0'], [14, '#5fa55a']].map(([r, c], i) =>
+      '<g transform="rotate(' + r + ' 32 40)"><rect x="22" y="6" width="20" height="30" rx="3" fill="#fff" stroke="#c9c2b2" stroke-width="1"/><rect x="25" y="9" width="14" height="9" rx="1.5" fill="' + c + '" opacity=".85"/>'
+      + '<rect x="25" y="21" width="12" height="2.4" rx="1" fill="#d8d2c4"/><rect x="25" y="25.5" width="9" height="2.4" rx="1" fill="#d8d2c4"/></g>').join(''),
+  'Carbon intensity added': () => '<defs><linearGradient id="nxco2" x1="0" x2="1"><stop offset="0" stop-color="#5fa55a"/><stop offset=".5" stop-color="#f5c542"/><stop offset="1" stop-color="#c0654a"/></linearGradient></defs>'
+    + '<path d="M18 22h22a6 6 0 0 0 .8-12 9 9 0 0 0-17 2.4A5 5 0 0 0 18 22z" fill="#eceef1" stroke="#5f6670" stroke-width="1.1"/><text x="31" y="19" font-size="6.5" font-weight="700" fill="#5f6670" text-anchor="middle" font-family="inherit">CO₂</text>'
+    + '<rect x="8" y="30" width="48" height="5" rx="2.5" fill="url(#nxco2)"/><path d="M22 27.5l2.5 3.5h-5z" fill="#1a1a1a"/>',
+  'A smarter daily line-up': () => { let o = '<rect x="10" y="5" width="44" height="35" rx="4" fill="#fff" stroke="#9b3b36" stroke-width="1.1"/><rect x="10" y="5" width="44" height="7" rx="3" fill="#9b3b36"/>';
+    const cols = ['#4a4a4a', '#3d7be0', '#f5c542', '#5fa55a', '#9c6bd1', '#e8925a', '#c0654a', '#3f86b8', '#5fa55a', '#f5c542', '#4a4a4a', '#3d7be0'];
+    cols.forEach((c, i) => { o += '<rect x="' + (14 + (i % 6) * 6.5) + '" y="' + (16 + Math.floor(i / 6) * 7.5) + '" width="4.8" height="5.4" rx="1" fill="' + c + '"/>'; });
+    return o + '<path d="M31 33.5l2.4 2.4 4.6-4.6" stroke="#9b3b36" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'; },
+};
+function nxPicHTML(t) {          // the timeline's picture: a drawing, a world map to fill in, or (none) the line icon
+  const p = NX_PIC[t];
+  if (!p) return '';
+  if (typeof p === 'string') return '<span class="nx-pic is-map" data-map="' + p.slice(4) + '"></span>';
+  return '<span class="nx-pic"><svg viewBox="0 0 64 44" width="64" height="44" aria-hidden="true">' + p() + '</svg></span>';
+}
+function nxPicMaps(root) {        // the maps: Explore with a group and a country picked; Trade flows with its biggest arcs
+  const boxes = root.querySelectorAll('.nx-pic.is-map'); if (!boxes.length) return;
+  nxMapSVG().then(svg => { if (!svg) return; boxes.forEach(b => {
+    b.innerHTML = svg; const m = b.querySelector('svg'); if (!m) return;
+    m.removeAttribute('class'); m.setAttribute('class', 'nx-mini'); m.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+    if (b.dataset.map === 'explore') {
+      m.setAttribute('viewBox', '250 40 230 160');
+      const eu = new Set(COUNTRIES.filter(groupOf('africa').test).map(c => c.iso3));
+      m.querySelectorAll('path[data-i]').forEach(p => { if (eu.has(p.dataset.i)) p.classList.add('on'); if (p.dataset.i === 'KEN') p.classList.add('sel'); });
+    } else {
+      const st = CARDS_DATA ? trDemoSteps() : []; if (st[0]) {   // the Gulf-to-Asia cluster: the densest, and readable this small
+        const east = a => [a.from, a.to].every(i => { const q = nxPt(b, i); return q && q[0] > 330; });
+        const all = [...st[0].arcs, ...((st[1] || {}).arcs || [])].filter(east).sort((x, y) => y.v - x.v);
+        const seen = new Set(), arcs = all.filter(a => { const key = a.from + a.to; if (seen.has(key)) return false; seen.add(key); return true; }).slice(0, 8);
+        nxArcs(b, arcs, true);
+        const pts = arcs.flatMap(a => [nxPt(b, a.from), nxPt(b, a.to)]).filter(Boolean);   // framed to the tile's own shape
+        const x0 = Math.min(...pts.map(q => q[0])), x1 = Math.max(...pts.map(q => q[0])), y0 = Math.min(...pts.map(q => q[1])), y1 = Math.max(...pts.map(q => q[1]));
+        let w = (x1 - x0) * 1.25 + 12, h = (y1 - y0) * 1.25 + 12; if (w / h < 64 / 44) w = h * 64 / 44; else h = w * 44 / 64;
+        m.setAttribute('viewBox', [(x0 + x1) / 2 - w / 2, (y0 + y1) / 2 - h / 2, w, h].map(v => v.toFixed(1)).join(' '));
+      }
+      m.querySelectorAll('.nx-arc-run').forEach(e => e.remove());
+      m.querySelectorAll('.nx-arc').forEach(e => { e.style.strokeWidth = (parseFloat(e.style.strokeWidth) * 3.2).toFixed(2); e.style.opacity = 1; });
+    }
+  }); });
+}
 let NX_SVG = null;
 function nxMapSVG() {
   if (!NX_SVG) NX_SVG = fetch(GLOBE_DIR + 'explore-demo.svg').then(r => r.ok ? r.text() : '').catch(() => '');
@@ -1340,8 +1401,8 @@ function showNoticeWide() {
       + '<div class="nx-also-t"><span class="nx-new nx-new--also">Also new · ' + ACCOUNT_UPDATE[0] + '</span><h3>' + ACCOUNT_UPDATE[1] + '</h3><p>' + ACCOUNT_UPDATE[2] + '</p></div></section>' : '')
     + '<div class="nx-earlier"><span class="nt-eyebrow nx-sub">Earlier updates</span><ol class="nt-log nx-log">'
     + UPDATES.slice(1).map(([d, t, x]) => { const k = window.ENERGLE_TEST && NX_LOG[t];
-      return k ? '<li class="nx-li" title="' + escHtml(x.replace(/<[^>]+>/g, '')) + '"><span class="nx-ico" style="--c:' + k[1] + ';--b:' + k[2] + '"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + k[0] + '</svg></span>'
-          + '<span class="nx-li-t"><strong>' + t + '</strong><span>' + k[3] + '</span></span><span class="nt-date">' + d + '</span></li>'
+      return k ? '<li class="nx-li" title="' + escHtml(x.replace(/<[^>]+>/g, '')) + '">' + (nxPicHTML(t) || '<span class="nx-ico nx-pic" style="--c:' + k[1] + ';--b:' + k[2] + '"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + k[0] + '</svg></span>')
+          + '<span class="nx-li-t"><span class="nt-date">' + d + '</span><strong>' + t + '</strong><span>' + k[3] + '</span></span></li>'
         : '<li title="' + escHtml(x.replace(/<[^>]+>/g, '')) + '"><span class="nt-date">' + d + '</span><span class="nt-item"><strong>' + t + '</strong><span class="nx-x">' + x + '</span></span></li>'; }).join('') + '</ol></div>'
     + '<div class="nx-foot"><div class="nt-soon"><span class="nt-eyebrow">Coming soon</span><div class="nx-soon-row">'
     + COMING.map(([t, x]) => '<div class="nt-soon-item"><strong>' + t + '</strong><span>' + x + '</span></div>').join('') + '</div></div>'
@@ -1352,7 +1413,7 @@ function showNoticeWide() {
   let demo = null;
   const onKey = e => { if (e.key === 'Escape') close(); else if (demo && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) demo.go(e.key === 'ArrowRight' ? 1 : -1); };
   modal.querySelector('.st-backdrop').addEventListener('click', close);
-  document.body.appendChild(modal);
+  document.body.appendChild(modal); nxPicMaps(modal);
   modal.querySelector('.nx-close').addEventListener('click', close);
   document.getElementById('nt-ok').addEventListener('click', close);
   const cta = document.getElementById('nx-cta'); if (cta) cta.addEventListener('click', () => { close(); switchMode('practice'); });

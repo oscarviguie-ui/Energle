@@ -1727,10 +1727,20 @@ body.ex-test .gl-shade { bottom: 9px; }
 @media (prefers-reduced-motion: reduce) { .nx-arcs .nx-arc-run { animation: none; } }
 .nx-def .nx-fsw { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: 0; }
 /* the update timeline (test): a small picture, the title, one line; the date at the end */
-.nx-log li.nx-li { display: grid !important; grid-template-columns: 36px minmax(0, 1fr) auto !important; align-items: center; gap: 10px !important; }
+.nx-log li.nx-li { display: grid !important; grid-template-columns: 64px minmax(0, 1fr) !important; align-items: center; gap: 10px !important; }
 .nx-ico { width: 36px; height: 36px; border-radius: 9px; display: grid; place-items: center; color: var(--c); background: var(--b); }
 .nx-li-t { display: flex; flex-direction: column; min-width: 0; }
 .nx-li-t strong { color: #1a1a1a; font-weight: 650; font-size: .84rem; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nx-li-t span { color: #6b6860; font-size: .78rem; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nx-log li.nx-li .nt-date { align-self: start; padding-top: 2px; font-size: .7rem; }
+.nx-log li.nx-li .nx-li-t .nt-date { padding: 0; font-size: .66rem; line-height: 1.2; color: #a29e94; }
 @media (max-width: 640px) { .nx-log li.nx-li { gap: 0 10px !important; } }
+/* its pictures: 64 x 44 tiles; the maps are the update pictures' world map, miniaturised */
+.nx-pic { width: 64px; height: 44px; border-radius: 8px; overflow: hidden; display: grid; place-items: center; background: #f6f3ec; border: 1px solid #ebe6da; }
+.nx-pic.nx-ico { width: 64px; height: 44px; }
+.nx-pic.is-map { background: #dde8f1; }
+.nx-pic .nx-mini { width: 100%; height: 100%; display: block; }
+.nx-pic .nx-mini .nx-sea { fill: #dde8f1; stroke: none; }
+.nx-pic .nx-mini path[data-i] { fill: #f2efe9; stroke: #cfc9bc; stroke-width: .5; }
+.nx-pic .nx-mini path[data-i].on { fill: #f5b94a; }
+.nx-pic .nx-mini path[data-i].sel { fill: #b4630f; }
+.nx-pic .nx-mini .nx-node { display: none; }
