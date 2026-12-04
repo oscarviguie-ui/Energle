@@ -1089,6 +1089,20 @@ const TRADE_UPDATE = ['4 Dec', 'Trade flows on the map',
   + 'Once today’s puzzle is done, the Fuel trade card can show its country’s trade on your map too.'];
 const EXPLORE_UPDATE = ['13 Nov', 'Explore: the world on a map',
   'Practice is now Explore. Click any country for its full profile and clue cards. Add up a continent, a bloc like the EU or OPEC, or a trait like Green leaders, clue cards included. Click a source under the charts to colour the map by it. And practise on any group. In the daily, the Map button opens a globe to pick your guesses on.'];
+// the update timeline (test): a small picture and one line per update; the full text is on hover
+// [svg inside a 24-unit box, colour, tile background, one line]
+const NX_LOG = {
+  'Trade flows on the map': ['<path d="M3 17c3-8 12-11 18-7"/><path d="M5 19c4-4 9-5 14-3"/><path d="M17 7.5l4 2.5-3 3.5"/><circle cx="3" cy="17" r="1.2"/><circle cx="5" cy="19" r="1.2"/>', '#8a5a2b', '#f6ecdf', 'Who sells energy to whom'],
+  'A new layer: final energy': ['<path d="M12 3c1 3 6 6 6 11a6 6 0 0 1-12 0c0-3 1.6-5 3-6.5.3 2 1.3 3.3 2.6 3.8C11.3 8.5 11 5.5 12 3z"/>', '#b4630f', '#fdf0dc', 'Every fuel, to where it’s used'],
+  'Clue Shop from round 1': ['<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M10.5 9.5L12.5 8v8"/><path d="M10.5 16h4"/>', '#2f7d5b', '#e5f3ec', 'Clues before your first guess'],
+  'Explore: the world on a map': ['<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/>', '#2f6fb3', '#e6f0fb', 'Countries and blocs on a globe'],
+  'Fuel trade in barrels a day': ['<path d="M7 3h10c1 3 1 15 0 18H7C6 18 6 6 7 3z"/><path d="M6.4 8h11.2"/><path d="M6.4 16h11.2"/>', '#6b4a2b', '#f1e9df', 'Fuel trade in boe/d, not just $'],
+  'The Clue Shop is open': ['<rect x="3.5" y="6" width="11" height="15" rx="2" transform="rotate(-8 9 13.5)"/><rect x="9.5" y="3" width="11" height="15" rx="2" transform="rotate(8 15 10.5)"/>', '#2f7d5b', '#e5f3ec', 'A spare guess buys a clue'],
+  'Carbon intensity added': ['<path d="M7 18h10a4 4 0 0 0 .5-8 6 6 0 0 0-11.4 1.6A3.3 3.3 0 0 0 7 18z"/>', '#5f6670', '#eceef1', 'CO₂ per kWh for every mix'],
+  'The Archive': ['<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9"/><path d="M10 13h4"/>', '#7a5aa6', '#efe9f7', 'Replay every past puzzle'],
+  'A smarter daily line-up': ['<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M9 15l2 2 4-4"/>', '#9b3b36', '#f8e8e6', 'Telling grids, no repeats'],
+  'Fresh data every month': ['<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 21v-5h-5"/>', '#2f7d5b', '#e5f3ec', 'Ember’s figures refresh on the 1st'],
+};
 let NX_SVG = null;
 function nxMapSVG() {
   if (!NX_SVG) NX_SVG = fetch(GLOBE_DIR + 'explore-demo.svg').then(r => r.ok ? r.text() : '').catch(() => '');
@@ -1326,7 +1340,10 @@ function showNoticeWide() {
     + (feNews ? '<section class="nx-also"><span class="nx-also-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="12" height="9" rx="1.5"/><path d="M6 17.5h5M8.5 14v3.5"/><rect x="16.5" y="7.5" width="5" height="10" rx="1.2"/><path d="M18.5 15.5h1"/></svg></span>'
       + '<div class="nx-also-t"><span class="nx-new nx-new--also">Also new · ' + ACCOUNT_UPDATE[0] + '</span><h3>' + ACCOUNT_UPDATE[1] + '</h3><p>' + ACCOUNT_UPDATE[2] + '</p></div></section>' : '')
     + '<div class="nx-earlier"><span class="nt-eyebrow nx-sub">Earlier updates</span><ol class="nt-log nx-log">'
-    + UPDATES.slice(1).map(([d, t, x]) => '<li title="' + escHtml(x.replace(/<[^>]+>/g, '')) + '"><span class="nt-date">' + d + '</span><span class="nt-item"><strong>' + t + '</strong><span class="nx-x">' + x + '</span></span></li>').join('') + '</ol></div>'
+    + UPDATES.slice(1).map(([d, t, x]) => { const k = window.ENERGLE_TEST && NX_LOG[t];
+      return k ? '<li class="nx-li" title="' + escHtml(x.replace(/<[^>]+>/g, '')) + '"><span class="nx-ico" style="--c:' + k[1] + ';--b:' + k[2] + '"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + k[0] + '</svg></span>'
+          + '<span class="nx-li-t"><strong>' + t + '</strong><span>' + k[3] + '</span></span><span class="nt-date">' + d + '</span></li>'
+        : '<li title="' + escHtml(x.replace(/<[^>]+>/g, '')) + '"><span class="nt-date">' + d + '</span><span class="nt-item"><strong>' + t + '</strong><span class="nx-x">' + x + '</span></span></li>'; }).join('') + '</ol></div>'
     + '<div class="nx-foot"><div class="nt-soon"><span class="nt-eyebrow">Coming soon</span><div class="nx-soon-row">'
     + COMING.map(([t, x]) => '<div class="nt-soon-item"><strong>' + t + '</strong><span>' + x + '</span></div>').join('') + '</div></div>'
     + '<div class="nx-foot-end"><p class="nt-fb">Have an idea for the next update? <button type="button" class="ft-link nt-fb-link" onclick="showFeedback()">Send feedback</button></p>'
