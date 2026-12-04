@@ -53,6 +53,24 @@ for r in csv.DictReader(io.StringIO(raw.decode('utf-8'))):
         elec.setdefault(r['REF_AREA'], {}).setdefault(r['TIME_PERIOD'], {})[r['TRANSACTION']] = round(v, 1)
 print('electricity balance:', len(elec), 'areas', file=sys.stderr)
 
+# a partial answer (the API timing out on one sector, or sending an error page) must not replace good figures:
+# compare with the file in the repo and stop, keeping it, if anything shrank by more than 10%
+OUT = 'data/build/un_energy.json'
+if os.path.exists(OUT):
+    old = json.load(open(OUT))
+    def counts(d):
+        c = {'areas': len(d.get('data', {})), 'elec areas': len(d.get('elec', {}))}
+        for ys in d.get('data', {}).values():
+            for trs in ys.values():
+                for tr, cs in trs.items():
+                    c[tr] = c.get(tr, 0) + len(cs)
+        return c
+    was, now = counts(old), counts({'data': data, 'elec': elec})
+    low = [k + ' %d (was %d)' % (now.get(k, 0), v) for k, v in was.items() if v >= 20 and now.get(k, 0) < 0.9 * v]
+    if low:
+        print('NOT WRITTEN: the UN answer shrank: ' + '; '.join(low), file=sys.stderr)
+        sys.exit(1)
+
 os.makedirs('data/build', exist_ok=True)
-json.dump({'areas': areas, 'data': data, 'elec': elec}, open('data/build/un_energy.json', 'w'), separators=(',', ':'))
+json.dump({'areas': areas, 'data': data, 'elec': elec}, open(OUT, 'w'), separators=(',', ':'))
 print(len(data), 'areas', file=sys.stderr)
