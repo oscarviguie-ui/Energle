@@ -261,7 +261,6 @@ function globeCountryHTML(c) {
     + '<div class="gl-tabs" id="gl-tabs" role="tablist" aria-label="Profile and clue cards"></div>'
     + '<button type="button" class="gl-x" id="gl-x" aria-label="Close">×</button></div>'
     + '<div class="gl-pane" id="gl-pane-profile">' + globeCardsHTML()
-    + (window.ENERGLE_TEST ? '' : '<p class="gl-more-row"><a class="gl-cpage" href="/country/' + countrySlug(c.name) + '/" target="_blank" rel="noopener">Read about ' + escHtml(c.name) + '’s electricity ↗</a></p>')   // its own page, in words
     + '</div><section id="clue-cards" class="gl-cards gl-pane"></section>';
 }
 function globeRegionHTML(r) {
@@ -3375,7 +3374,7 @@ function exRowLock() {
     // count that line, so going on to a country doesn't move anything
     // (only when the content itself is taller than the row: a panel held at the row's height says nothing new)
     const cur = side.offsetHeight;
-    if (cur > EX_ROW.h) EX_ROW.h = cur + (window.ENERGLE_TEST || side.querySelector('.gl-more-row, .gl-def') ? 0 : 40);   // (test: no such line)
+    if (cur > EX_ROW.h) EX_ROW.h = cur;   // (test: no such line)
   }
   if (EX_ROW.h && side.style.minHeight !== EX_ROW.h + 'px') side.style.minHeight = EX_ROW.h + 'px';
   // the profile's charts and flow arrive late: whenever the panel's size changes, measure again
@@ -4288,10 +4287,10 @@ if (trOnLive()) document.addEventListener('DOMContentLoaded', () => {
 //  mode (its maps, timers, layers) is left running under another. Explore keeps its group in the link (?region=),
 //  the Archive the puzzle being replayed (?day=), so a reload lands in the same place.
 // ============================================================
-const PG_URL = { normal: '/globe/', practice: '/globe/explore/', archive: '/globe/archive/' };
+const PG_URL = window.ENERGLE_TEST ? { normal: '/globe/', practice: '/globe/explore/', archive: '/globe/archive/' } : { normal: '/', practice: '/explore/', archive: '/archive/' };
 const PG_MODE = { explore: 'practice', archive: 'archive' }[window.ENERGLE_PAGE] || 'normal';
 function pgDailyDone() { try { const s = loadDailyState(); return !!(s && s.gameOver); } catch (e) { return false; } }
-if (window.ENERGLE_TEST && globeOn() && !CP_ISO) document.addEventListener('DOMContentLoaded', () => {
+if (globeOn() && !CP_ISO) document.addEventListener('DOMContentLoaded', () => {
   const _sw = window.switchMode;
   window.switchMode = function (mode) {
     if (mode === PG_MODE) return _sw.apply(this, arguments);

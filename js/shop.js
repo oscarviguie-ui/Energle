@@ -55,12 +55,23 @@ const SHOP = {
     return out;
   }
 };
+// a card counts only if it has something to draw: listed in the data AND not empty. Electricity Trade with no trade
+// (Japan, Iceland...) and Underground with no reserves, minerals or rents (Switzerland, Singapore...) draw an empty card:
+// that is no data, so they open free, like a card the data doesn't list
+const CARD_FIELDS = { nature: ['sun', 'wind', 'rain', 'flow'], under: ['fossil', 'minerals', 'rents', 'coalYears'],
+  people: ['access', 'cook', 'urban', 'gdp', 'industry', 'cuts'] };
+function cardSome(v) {
+  if (v == null) return false;
+  if (typeof v === 'number') return v !== 0 && isFinite(v);
+  if (Array.isArray(v)) return v.some(cardSome);
+  if (typeof v === 'object') return Object.values(v).some(cardSome);
+  return !!v;
+}
 function cardHasData(k) {
   const e = shopEntry(); if (!(e && Array.isArray(e.cards) && e.cards.includes(k))) return false;
-  // Electricity Trade with no trade at all (51 countries: islands, and gaps in EIA's figures) draws an empty card:
-  // that is no data, so it opens free (test page for now)
-  if (k === 'market' && window.ENERGLE_TEST) return ((e.elec && e.elec.NB) || []).some(n => (n[2] || 0) + (n[3] || 0) >= 0.05);
-  return true;
+  if (k === 'market') return ((e.elec && e.elec.NB) || []).some(n => (n[2] || 0) + (n[3] || 0) >= 0.05);
+  if (k === 'trade') return [...((e.trade && e.trade.IN) || []), ...((e.trade && e.trade.OUT) || [])].some(r => cardSome(r[2]));
+  return CARD_FIELDS[k] ? CARD_FIELDS[k].some(f => cardSome(e[f])) : true;
 }
 function cellsUsed() { return guesses.length + SHOP.cardCells(); }
 function savedCells(ds) { return (ds && ds.guesses ? ds.guesses.length : 0) + (ds && Array.isArray(ds.cards) ? ds.cards.reduce((a, c) => a + (c.cost || 0), 0) : 0); }
