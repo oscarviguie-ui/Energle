@@ -77,6 +77,23 @@ def main(argv):
                 continue
             if not data:
                 log('  no data returned; keeping the previous figures'); failed.append(name); continue
+            part = [k for k in ((meta or {}).get('failed') or [])]
+            if part and isinstance(data, dict):  # some of its series failed (e.g. World Bank 502s): keep their previous figures
+                old = block.get('data') or {}
+                kept = 0
+                for iso, rec in old.items():
+                    if not isinstance(rec, dict):
+                        continue
+                    for k in part:
+                        if k in rec and k not in data.get(iso, {}):
+                            data.setdefault(iso, {})[k] = rec[k]; kept += 1
+                ow, nw = (block.get('meta') or {}).get('world') or {}, (meta or {}).get('world')
+                if isinstance(nw, dict):
+                    for k in part:
+                        if k in ow and k not in nw:
+                            nw[k] = ow[k]
+                log('  %d series failed (%s): kept their previous figures (%d values)' % (len(part), ', '.join(part), kept))
+                failed.append('%s (%s)' % (name, ', '.join(part)))
             block['data'] = data
             block['meta'] = {**(meta or {}), 'updated': today().isoformat(), 'countries': len(data)}
             log('  -> %d countries' % len(data))

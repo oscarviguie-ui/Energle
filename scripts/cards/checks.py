@@ -49,6 +49,14 @@ def run(countries, game, previous):
     if few:
         lines += ['', 'No shop (fewer than %d cards): %s' % (MIN_CARDS, ', '.join(few))]
 
+    # a card that suddenly covers far fewer countries than the live data does means a source broke: don't publish
+    drops = []
+    before = {k: sum(1 for C in ((previous or {}).get('countries') or {}).values() if k in C.get('cards', [])) for k in per_card}
+    for k, n in per_card.items():
+        if before.get(k, 0) >= 20 and n < before[k] * 0.9:
+            drops.append(k)
+            lines += ['', '**Not published: %s now covers %d countries, the live data %d.**' % (k, n, before[k])]
+
     # electricity: gross flows against Ember's net balance
     gaps = []
     for iso, C in countries.items():
@@ -91,7 +99,7 @@ def run(countries, game, previous):
         lines += ['', '## Cards dropped (figures out of range)', ''] + ['- ' + x for x in errors]
 
     prev_shop = sum(1 for P in prev.values() if len(P.get('cards', [])) >= MIN_CARDS)
-    ok = len(shop) > 0 and (not prev_shop or len(shop) >= 0.6 * prev_shop)
+    ok = len(shop) > 0 and (not prev_shop or len(shop) >= 0.6 * prev_shop) and not drops
     if not ok:
         lines += ['', '**Not published:** only %d countries keep the shop%s.' % (len(shop), ', against %d in the live file' % prev_shop if prev_shop else '')]
     return lines, ok

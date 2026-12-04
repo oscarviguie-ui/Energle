@@ -271,9 +271,14 @@ let CARDS_VIEW = 'game';               // 'atlas' while a country page of the at
 const CARD_BLANK = { sun: Array(12).fill(0), wind: Array(12).fill(0), rain: 0, flow: 0, terr: [[0, 0], [1, 0]], elevMean: 0,
   fossil: { oil: [0, null, null], gas: [0, null, null], coal: [0, null, null] }, minerals: {}, rents: { oil: 0, gas: 0, coal: 0, min: 0 },
   access: [0, 0], cook: 0, cuts: null, cold: 0, hot: 0, coldM: 'Jan', hotM: 'Jul', hdd: 0, cdd: 0, urban: 0, gdp: 0, industry: 0 };
+// world averages, the same way: a figure a refresh lost reads as 0, so one gap can't stop every card from drawing
+const WORLD_BLANK = { cdd: 0, cook: 0, cutsFirms: 0, cutsLoss: 0, cutsN: 0, elevMean: 0, flow: 0, gdp: 0, hdd: 0, industry: 0, n: 0, rain: 0, rent: 0,
+  sunYear: 0, terrBins: [], urban: 0, wind: 0 };
+const noNulls = o => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v != null));
 function cardScope() {
-  const e = Object.assign({}, CARD_BLANK, shopEntry() || {});
-  const v3 = cardsV3Vals({ C: e, scene: 'two', W: (CARDS_DATA && CARDS_DATA.world && CARDS_DATA.world.cards) || null });
+  const e = Object.assign({}, CARD_BLANK, noNulls(shopEntry()));
+  const w = CARDS_DATA && CARDS_DATA.world && CARDS_DATA.world.cards;
+  const v3 = cardsV3Vals({ C: e, scene: 'two', W: w ? Object.assign({}, WORLD_BLANK, noNulls(w)) : null });
   const info = ALL_DATA[target.name], yd = (info && info.years[info.latestYear]) || {};
   const v2 = shopV2Vals({ europe: true, IN: (e.trade || {}).IN, OUT: (e.trade || {}).OUT, cov: (e.trade || {}).cov, NB: (e.elec || {}).NB || [], demand: yd.Demand });
   const r = Object.assign({}, v3);
