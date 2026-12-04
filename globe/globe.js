@@ -3513,7 +3513,7 @@ function ucCount(el, delay, dur) {       // counts the number inside a text ("2.
 let UC_SKIP_ANIM = false, UC_IO = null, UC_RIGHT_ONLY = false;
 document.addEventListener('change', e => { if (e.target.closest && e.target.closest('#use-card .uc-unit')) UC_SKIP_ANIM = true; }, true);
 // Sources | Applications only changes the right half (tiles, chart): the left half (totals, flow) stays as it is
-document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#use-card [data-uc]'); if (b && b.dataset.uc !== UC_MODE && window.ENERGLE_TEST) UC_RIGHT_ONLY = true; }, true);
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#use-card [data-uc]'); if (b && b.dataset.uc !== UC_MODE) UC_RIGHT_ONLY = true; }, true);
 function ucPlay(card) {
   card.dataset.pending = '';
   const right = card.dataset.rightOnly === '1'; card.dataset.rightOnly = '';
