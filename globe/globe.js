@@ -37,7 +37,7 @@ function globeOn() { return !!window.GLOBE_PAGE; }
 // the Trade flows layer and button, electricity sources switching it to power, the group colouring only its members,
 // "Country" in the group menu, the sources' shared glow, Show on map on the daily's Fuel trade card, the shorter
 // colour key, and the What's new entry
-const TRADE_LIVE = false;
+const TRADE_LIVE = true;
 function trOnLive() { return !!(window.ENERGLE_TEST || TRADE_LIVE); }
 
 const GLOBE_LIBS = [
