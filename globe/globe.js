@@ -1400,7 +1400,7 @@ function showNoticeWide() {
     + (feNews ? '<section class="nx-also"><span class="nx-also-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="12" height="9" rx="1.5"/><path d="M6 17.5h5M8.5 14v3.5"/><rect x="16.5" y="7.5" width="5" height="10" rx="1.2"/><path d="M18.5 15.5h1"/></svg></span>'
       + '<div class="nx-also-t"><span class="nx-new nx-new--also">Also new · ' + ACCOUNT_UPDATE[0] + '</span><h3>' + ACCOUNT_UPDATE[1] + '</h3><p>' + ACCOUNT_UPDATE[2] + '</p></div></section>' : '')
     + '<div class="nx-earlier"><span class="nt-eyebrow nx-sub">Earlier updates</span><ol class="nt-log nx-log">'
-    + UPDATES.slice(1).map(([d, t, x]) => { const k = window.ENERGLE_TEST && NX_LOG[t];
+    + UPDATES.slice(1).map(([d, t, x]) => { const k = NX_LOG[t];
       return k ? '<li class="nx-li" title="' + escHtml(x.replace(/<[^>]+>/g, '')) + '">' + (nxPicHTML(t) || '<span class="nx-ico nx-pic" style="--c:' + k[1] + ';--b:' + k[2] + '"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + k[0] + '</svg></span>')
           + '<span class="nx-li-t"><span class="nt-date">' + d + '</span><strong>' + t + '</strong><span>' + k[3] + '</span></span></li>'
         : '<li title="' + escHtml(x.replace(/<[^>]+>/g, '')) + '"><span class="nt-date">' + d + '</span><span class="nt-item"><strong>' + t + '</strong><span class="nx-x">' + x + '</span></span></li>'; }).join('') + '</ol></div>'
