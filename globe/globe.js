@@ -1145,6 +1145,90 @@ function nxSteps() {
     + '<span class="nx-pill">Practice these ' + COUNTRIES.filter(groupOf('brics').test).length + ' →</span></div>', def: 'A round of guesses on just those countries: no score, no streak' }));
   return steps;
 }
+// trade on the update panel's map: each country's point is the middle of its largest outline; an arc bends from seller
+// to buyer, as wide as the trade, its dashes running towards the buyer
+const NX_PT = new Map();
+function nxPt(box, iso) {
+  if (NX_PT.has(iso)) return NX_PT.get(iso);
+  const p = box.querySelector('path[data-i="' + iso + '"]'); if (!p) return null;
+  let best = null, bestA = -1;
+  (p.getAttribute('d') || '').split(/M/i).forEach(ring => {
+    const n = (ring.match(/-?\d+(\.\d+)?/g) || []).map(Number); if (n.length < 6) return;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (let k = 0; k + 1 < n.length; k += 2) { x0 = Math.min(x0, n[k]); x1 = Math.max(x1, n[k]); y0 = Math.min(y0, n[k + 1]); y1 = Math.max(y1, n[k + 1]); }
+    const a = (x1 - x0) * (y1 - y0); if (a > bestA) { bestA = a; best = [(x0 + x1) / 2, (y0 + y1) / 2]; }
+  });
+  NX_PT.set(iso, best); return best;
+}
+function nxArcs(box, arcs, zoom) {
+  const svg = box.querySelector('svg'); if (!svg) return;
+  let g = svg.querySelector('.nx-arcs');
+  if (!g) { g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'nx-arcs'); svg.appendChild(g); }
+  // a step that zooms: the map closes in on its arcs' ends (same shape as the map), and lines and dots keep their size
+  let k = 1, vb = '0 0 640 300';
+  if (zoom && arcs && arcs.length) {
+    const pts = arcs.flatMap(a => [nxPt(box, a.from), nxPt(box, a.to)]).filter(Boolean);
+    let x0 = Math.min(...pts.map(p => p[0])), x1 = Math.max(...pts.map(p => p[0])), y0 = Math.min(...pts.map(p => p[1])), y1 = Math.max(...pts.map(p => p[1]));
+    let w = (x1 - x0) * 1.3 + 20, h = (y1 - y0) * 1.3 + 20;
+    if (w / h < 640 / 300) w = h * 640 / 300; else h = w * 300 / 640;
+    k = w / 640; vb = [(x0 + x1) / 2 - w / 2, (y0 + y1) / 2 - h / 2, w, h].map(v => v.toFixed(1)).join(' ');
+  }
+  svg.setAttribute('viewBox', vb);
+  svg.querySelectorAll('path[data-i]').forEach(p => { p.style.strokeWidth = k < 1 ? (0.4 * k).toFixed(3) : ''; });
+  if (!arcs || !arcs.length) { g.innerHTML = ''; return; }
+  const max = Math.max(...arcs.map(a => a.v)), ends = new Set();
+  g.innerHTML = arcs.slice().sort((a, b) => a.v - b.v).map(a => {
+    const p = nxPt(box, a.from), q = nxPt(box, a.to); if (!p || !q) return '';
+    ends.add(a.from); ends.add(a.to);
+    const dx = q[0] - p[0], dy = q[1] - p[1], d = Math.hypot(dx, dy) || 1, b = Math.min(60, d * 0.22);
+    const cx = (p[0] + q[0]) / 2 - dy / d * b, cy = (p[1] + q[1]) / 2 + dx / d * b, w = ((0.9 + 4.6 * Math.pow(a.v / max, 0.8)) * k).toFixed(3);
+    const path = 'M' + p.map(v => v.toFixed(1)) + 'Q' + cx.toFixed(1) + ',' + cy.toFixed(1) + ' ' + q.map(v => v.toFixed(1));
+    return '<path class="nx-arc" d="' + path + '" style="stroke:' + a.col + ';stroke-width:' + w + '"/><path class="nx-arc-run" d="' + path + '" style="stroke-width:' + (Math.max(0.6 * k, w * 0.35)).toFixed(3) + ';stroke-dasharray:' + (2 * k).toFixed(2) + ' ' + (7 * k).toFixed(2) + ';--run:' + (-9 * k).toFixed(2) + '"/>';
+  }).join('') + [...ends].map(iso => { const p = nxPt(box, iso); return p ? '<circle class="nx-node" cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="' + (1.9 * k).toFixed(2) + '" style="stroke-width:' + (0.7 * k).toFixed(3) + '"/>' : ''; }).join('');
+}
+// the trade update's three steps, from the clue cards' data: the world's biggest fuel flows, one country's partners,
+// Europe's power lines
+function trDemoSteps() {
+  const C = (CARDS_DATA && CARDS_DATA.countries) || {}, fuelCol = f => (TR_FUEL[f] || TR_FUEL.other)[1];
+  const flowsOf = (c, side) => ((C[c.iso3] || {}).trade || {})[side === 'in' ? 'IN' : 'OUT'] || [];
+  const kb = r => Object.values(r[3] || {}).reduce((a, v) => a + (v || 0), 0);
+  const top = r => Object.entries(r[3] || {}).sort((a, b) => (b[1] || 0) - (a[1] || 0))[0];
+  const nm = iso => (COUNTRIES.find(c => c.iso3 === iso) || {}).name || iso;
+  const mb = v => (v / 1000).toFixed(v >= 10000 ? 0 : 1) + '<small>m boe/d</small>';
+  const steps = [];
+  // the world: what every country buys, partner by partner; the 14 biggest
+  const w = [];
+  COUNTRIES.forEach(c => flowsOf(c, 'in').forEach(r => { const p = trA2(r[0]); const t = top(r); if (p && t) w.push({ from: p.iso3, to: c.iso3, v: kb(r), col: fuelCol(t[0]), f: t[0] }); }));
+  w.sort((a, b) => b.v - a.v); const w14 = w.slice(0, 14);
+  if (w14.length) steps.push({ cap: 'The world’s biggest fuel flows', arcs: w14, iso: new Set(),
+    row: '<div class="nx-row"><div class="nx-card-h"><b>The world</b><span>its 14 biggest fuel flows · ' + ((C[w14[0].to] || {}).trade || {}).year + '</span></div><div class="nx-big">' + mb(w14.reduce((a, x) => a + x.v, 0)) + '</div></div>',
+    def: 'Biggest: ' + nm(w14[0].from) + ' → ' + nm(w14[0].to) + ', ' + (TR_FUEL[w14[0].f] || TR_FUEL.other)[0].toLowerCase() });
+  // a country: Japan, everything it buys and sells
+  const jp = COUNTRIES.find(c => c.iso3 === 'JPN');
+  if (jp) {
+    const a = [];
+    flowsOf(jp, 'in').forEach(r => {
+      if (r[0] === 'OTHER') {        // its smaller suppliers, each with its own fuel split
+        ((r[4] || {}).top || []).forEach(t => { const p = trName(t[0]), sp = t[3]; if (!p || !sp) return;
+          const f = Object.entries(sp).sort((x, y) => (y[1][1] || 0) - (x[1][1] || 0))[0]; if (f) a.push({ from: p.iso3, to: 'JPN', v: Object.values(sp).reduce((s2, x) => s2 + (x[1] || 0), 0), col: fuelCol(f[0]) }); });
+        return;
+      }
+      const p = trA2(r[0]), t = top(r); if (p && t) a.push({ from: p.iso3, to: 'JPN', v: kb(r), col: fuelCol(t[0]) }); });
+    flowsOf(jp, 'out').forEach(r => { const p = trA2(r[0]), t = top(r); if (p && t) a.push({ from: 'JPN', to: p.iso3, v: kb(r), col: fuelCol(t[0]) }); });
+    if (a.length) steps.push({ cap: 'Pick a country: everyone it trades fuel with', arcs: a, iso: new Set(['JPN']), one: true,
+      row: '<div class="nx-row"><div class="nx-card-h">' + flagImg('JPN', 'nx-flag') + '<b>Japan</b><span>its fuel trade, partner by partner</span></div><div class="nx-big">' + mb(a.filter(x => x.to === 'JPN').reduce((s2, x) => s2 + x.v, 0)).replace('m boe/d', 'm boe/d bought') + '</div></div>',
+      def: ['crude', 'lng', 'coal'].map((f, j) => { const r = flowsOf(jp, 'in').filter(x => trA2(x[0])).sort((x, y) => ((y[3] || {})[f] || 0) - ((x[3] || {})[f] || 0))[0];
+        return r && (r[3] || {})[f] ? '<i class="nx-fsw" style="background:' + fuelCol(f) + '"></i>' + ['Crude', 'LNG', 'Coal'][j] + ': ' + trA2(r[0]).name.replace('United Arab Emirates', 'UAE') : ''; }).filter(Boolean).join(' · ') });
+  }
+  // electricity: the power lines between European countries, the 14 biggest
+  const eu = COUNTRIES.filter(groupOf('europe').test), inE = new Set(eu.map(c => c.iso3)), e = [];
+  eu.forEach(c => { const x = trNB(c); if (x) x.NB.forEach(r => { const p = trA2(r[0]); if (p && inE.has(p.iso3) && r[2] > 0) e.push({ from: p.iso3, to: c.iso3, v: r[2], col: TR_FUEL.power[1] }); }); });
+  e.sort((a, b) => b.v - a.v); const e14 = e.slice(0, 14);
+  if (e14.length) steps.push({ cap: 'Switch to electricity: the power lines', arcs: e14, iso: new Set(), zoom: true,
+    row: '<div class="nx-row"><div class="nx-card-h"><b>Europe</b><span>its 14 biggest power lines</span></div><div class="nx-big">' + Math.round(e14.reduce((a, x) => a + x.v, 0)) + '<small>TWh a year</small></div></div>',
+    def: 'Biggest: ' + nm(e14[0].from) + ' → ' + nm(e14[0].to) + ' · pick a source, like Hydro, and they follow it' });
+  return steps;
+}
 function nxDemoHTML() {
   return '<div class="nx-demo" id="nx-demo"><div class="nx-stage"><div class="nx-mapbox" id="nx-mapbox"></div>'
     + '<button type="button" class="nx-arr nx-prev" aria-label="Previous feature"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>'
@@ -1159,7 +1243,7 @@ function nxMix(col, t) {
 }
 function nxDemoStart(root, opts) {
   opts = opts || {}; const auto = opts.auto !== false;
-  const steps = nxSteps(); let i = 0, timer = null, paths = [];
+  const steps = opts.steps || nxSteps(); let i = 0, timer = null, paths = [];
   const box = root.querySelector('#nx-mapbox'), card = root.querySelector('#nx-card'), cap = root.querySelector('#nx-cap'), dots = root.querySelector('#nx-dots');
   dots.innerHTML = steps.map((s, k) => '<button type="button" class="nx-dot" role="tab" aria-label="' + s.cap + '" data-k="' + k + '"></button>').join('');
   const show = k => {
@@ -1172,6 +1256,7 @@ function nxDemoStart(root, opts) {
     card.innerHTML = (s.row || '<div class="nx-row"><div class="nx-card-h">' + s.head + '</div><div class="nx-big">' + s.big + '<small>generated</small></div>' + mixBarHTML(s.mix, 'nx-mix') + '</div>')
       .replace('<div class="nx-ug">', '<div class="nx-row"><div class="nx-card-h">' + s.head + '</div></div><div class="nx-ug">')
       + (s.row && s.row.includes('nx-ug') ? '' : '<p class="nx-def">' + (s.def || '&nbsp;') + '</p>');
+    nxArcs(box, s.arcs, s.zoom);
     cap.textContent = s.cap;
     dots.querySelectorAll('.nx-dot').forEach((d, j) => d.setAttribute('aria-selected', String(j === k)));
     if (opts.onShow) opts.onShow(k, s, steps.length);
@@ -1207,7 +1292,7 @@ function showNoticeWide() {
   if (document.getElementById('notice-modal')) return;
   try { localStorage.setItem(NOTICE_KEY, '1'); localStorage.setItem(NEWS_SEEN_KEY, newsId()); } catch (e) {}
   const sd = document.getElementById('sub-date'); if (sd) { sd.classList.remove('has-news'); const ic = sd.querySelector('.sd-ico'); if (ic) ic.remove(); }
-  const [d0, t0, x0] = UPDATES[0], open = practiceUnlocked(), shopNews = t0 === SHOP_ROUND1_UPDATE[1], feNews = t0 === FE_UPDATE[1];
+  const [d0, t0, x0] = UPDATES[0], open = practiceUnlocked(), shopNews = t0 === SHOP_ROUND1_UPDATE[1], feNews = t0 === FE_UPDATE[1], trNews = t0 === TRADE_UPDATE[1];
   // the featured update: the Clue Shop (its own picture) or Explore (the map demo)
   const cell = c => '<span class="battery-cell ' + c + '"></span>';
   const feature = feNews
@@ -1226,6 +1311,8 @@ function showNoticeWide() {
     ? (document.getElementById('use-card') ? '<button type="button" class="nx-cta" id="nx-fe-go">See it for this country →</button>' : '')
     : shopNews
     ? (MODE !== 'practice' && !gameOver ? '<button type="button" class="nx-cta" id="nx-shop">Open the Clue Shop →</button>' : '') + '<button type="button" class="nx-tour" id="nx-shop-how">How it works</button>'
+    : trNews
+    ? (open ? '<button type="button" class="nx-cta" id="nx-trade-go">See the trade flows →</button>' : '')
     : (open ? '<button type="button" class="nx-cta" id="nx-cta">Open Explore →</button>' : '') + '<button type="button" class="nx-tour" id="nx-tour">Step by step</button>';
   const modal = document.createElement('div'); modal.id = 'notice-modal';
   modal.innerHTML = '<div class="st-backdrop"></div>'
@@ -1254,7 +1341,12 @@ function showNoticeWide() {
   document.getElementById('nt-ok').addEventListener('click', close);
   const cta = document.getElementById('nx-cta'); if (cta) cta.addEventListener('click', () => { close(); switchMode('practice'); });
   document.addEventListener('keydown', onKey);
-  if (!shopNews && !feNews) demo = nxDemoStart(modal.querySelector('.nx-feature'));
+  if (trNews) {                 // the trade steps need the clue cards' data, which may still be loading
+    const t0 = Date.now(), go = () => { if (!document.body.contains(modal)) return; if (CARDS_DATA || Date.now() - t0 > 6000) { const st = CARDS_DATA ? trDemoSteps() : null; demo = nxDemoStart(modal.querySelector('.nx-feature'), st && st.length ? { steps: st } : {}); } else setTimeout(go, 150); };
+    go();
+  } else if (!shopNews && !feNews) demo = nxDemoStart(modal.querySelector('.nx-feature'));
+  const tg = document.getElementById('nx-trade-go');
+  if (tg) tg.addEventListener('click', () => { close(); try { sessionStorage.setItem('energle_tr_go', '1'); } catch (e) {} if (MODE === 'practice') trGoCheck(); else switchMode('practice'); });
   if (feNews) Promise.all([ucLoad(), nxMapSVG()]).then(([, svg]) => feDemoStart(modal.querySelector('#fe-demo'), svg)).catch(() => {});
   const fg = document.getElementById('nx-fe-go'); if (fg) fg.addEventListener('click', () => { close(); const c = document.getElementById('use-card'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   const tl = document.getElementById('nx-tour'); if (tl) tl.addEventListener('click', () => { close(); showExploreTour(true); });
@@ -3978,6 +4070,12 @@ if (typeof window !== 'undefined') document.addEventListener('DOMContentLoaded',
     return r;
   };
 });
+function trGoCheck() {     // "See the trade flows" on the update panel: the layer comes on in Explore
+  let go = false; try { go = sessionStorage.getItem('energle_tr_go') === '1'; } catch (e) {}
+  if (!go || !document.body.classList.contains('at-globe') || !(GLOBE && GLOBE.style && GLOBE.style._loaded)) return;
+  try { sessionStorage.removeItem('energle_tr_go'); } catch (e) {}
+  TR.auto = false; TR.kind = 'fuel'; TR.side = 'both'; TR.fuel = null; if (!TR.on) trSet(true, true);
+}
 function trSet(on, fit) { if (on && !TR.on && trSrc()) { TR.kind = 'power'; TR.fuel = null; } TR.on = !!on; if (!on) { TR.fuel = null; TR.peek = null; } TR.k = (trS() ? trS().iso3 : '') + '|' + trR() + '|' + (document.body.classList.contains('at-globe') ? 1 : 0); const b = document.getElementById('ex-trade'); if (b) b.setAttribute('aria-pressed', String(TR.on && !TR.auto)); document.body.classList.toggle('tr-on', TR.on); trDraw(fit); }
 if (trOnLive() && globeOn()) document.addEventListener('DOMContentLoaded', () => {
   // Explore's map area is rebuilt each time it opens: put the button back whenever it is missing
@@ -3987,7 +4085,7 @@ if (trOnLive() && globeOn()) document.addEventListener('DOMContentLoaded', () =>
     wrap.insertAdjacentHTML('beforeend', '<button type="button" class="ex-trade" id="ex-trade" aria-pressed="false">' + trIcon() + '<span>Trade flows</span></button>');
     document.getElementById('ex-trade').addEventListener('click', () => { const on = !(TR.on && !TR.auto); TR.auto = false; trSet(on, true); });
   };
-  addBtn(); setInterval(() => { addBtn(); const b = document.getElementById('ex-trade');
+  addBtn(); setInterval(() => { addBtn(); trGoCheck(); const b = document.getElementById('ex-trade');
     if (b) { const ap = String(TR.on && !TR.auto && !TR_DAILY); if (b.getAttribute('aria-pressed') !== ap) b.setAttribute('aria-pressed', ap); if (b.dataset.kind !== TR.kind) { b.dataset.kind = TR.kind; b.querySelector('.tr-ico').outerHTML = trIcon(); } } }, 400);
   // hovering a fuel in the key: only that fuel, for as long as the pointer stays
   document.addEventListener('mouseover', e => { const fk = e.target.closest && e.target.closest('#tr-legend [data-tr-fuel]'); if (!fk || TR_TOUCH() || TR.peek === fk.dataset.trFuel) return; TR.peek = fk.dataset.trFuel; trDraw(false); trEcho(TR.peek); });

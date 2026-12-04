@@ -1719,3 +1719,10 @@ body.ex-test .gl-shade { bottom: 9px; }
   body.ex-test.at-globe .gl-shade { bottom: calc(var(--gph-sheet, 90px) + 8px); }
   body.ex-test.at-globe .gl-wrap:has(.tr-legend) .gl-shade { bottom: calc(var(--gph-sheet, 90px) + 14px + var(--tr-h, 34px)); }
 }
+/* the trade update's map: arcs from seller to buyer, dashes running towards the buyer */
+.nx-arcs .nx-arc { fill: none; stroke-linecap: round; opacity: .85; }
+.nx-arcs .nx-arc-run { fill: none; stroke: #fff; stroke-linecap: round; opacity: .75; stroke-dasharray: 2 7; animation: nxRun 1.6s linear infinite; }
+.nx-arcs .nx-node { fill: #fff; stroke: #1a1a1a; stroke-width: .7; }
+@keyframes nxRun { to { stroke-dashoffset: var(--run, -9); } }
+@media (prefers-reduced-motion: reduce) { .nx-arcs .nx-arc-run { animation: none; } }
+.nx-def .nx-fsw { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: 0; }
