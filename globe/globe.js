@@ -3510,27 +3510,31 @@ function ucCount(el, delay, dur) {       // counts the number inside a text ("2.
     el.textContent = k >= 1 ? txt : m[1] + fmt(to * e) + m[3]; if (k < 1) requestAnimationFrame(f); };
   requestAnimationFrame(f);
 }
-let UC_SKIP_ANIM = false, UC_IO = null;
+let UC_SKIP_ANIM = false, UC_IO = null, UC_RIGHT_ONLY = false;
 document.addEventListener('change', e => { if (e.target.closest && e.target.closest('#use-card .uc-unit')) UC_SKIP_ANIM = true; }, true);
+// Sources | Applications only changes the right half (tiles, chart): the left half (totals, flow) stays as it is
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#use-card [data-uc]'); if (b && b.dataset.uc !== UC_MODE && window.ENERGLE_TEST) UC_RIGHT_ONLY = true; }, true);
 function ucPlay(card) {
   card.dataset.pending = '';
+  const right = card.dataset.rightOnly === '1'; card.dataset.rightOnly = '';
+  card.classList.toggle('uc-play-r', right);
   if (UC_CHART) {
     const cv = UC_CHART.canvas; cv.style.visibility = '';
     UC_CHART.options.animation = {}; UC_CHART.options.animations = lineDrawAnimation(UC_CHART.data.labels.length);
     UC_CHART.reset(); UC_CHART.update();
     setTimeout(() => { if (UC_CHART && UC_CHART.canvas === cv) { UC_CHART.options.animation = false; UC_CHART.options.animations = {}; } }, 2600);
   }
-  card.querySelectorAll('.uc-big').forEach((el, k) => ucCount(el, k * 120));
+  if (!right) card.querySelectorAll('.uc-big').forEach((el, k) => ucCount(el, k * 120));
   card.querySelectorAll('.uc-tile .uc-pc').forEach(el => ucCount(el, 300 + (+el.closest('.uc-tile').dataset.si || 0) * 70));
   card.classList.remove('uc-play'); void card.offsetWidth; card.classList.add('uc-play');
   clearTimeout(card._ucPlayT); card._ucPlayT = setTimeout(() => card.classList.remove('uc-play'), 2400);   // later redraws (a resize) stay still
 }
 if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { const _r = window.ucRender;   // (script.js, which defines REDUCED_MOTION, loads after this file)
   window.ucRender = function () {
-    const skip = UC_SKIP_ANIM; UC_SKIP_ANIM = false;
+    const skip = UC_SKIP_ANIM, right = UC_RIGHT_ONLY; UC_SKIP_ANIM = false; UC_RIGHT_ONLY = false;
     const out = _r.apply(this, arguments);
     const card = document.getElementById('use-card'); if (!card || skip) return out;
-    card.dataset.pending = '1';
+    card.dataset.pending = '1'; card.dataset.rightOnly = right ? '1' : '';
     if (UC_CHART) UC_CHART.canvas.style.visibility = 'hidden';       // drawn when it plays, not before
     if (!UC_IO && window.IntersectionObserver) UC_IO = new IntersectionObserver(es => es.forEach(en => {
       if (en.isIntersecting && en.target.dataset.pending === '1') ucPlay(en.target); }), { threshold: 0.2 });

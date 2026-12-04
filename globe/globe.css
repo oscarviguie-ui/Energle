@@ -1744,3 +1744,4 @@ body.ex-test .gl-shade { bottom: 9px; }
 .nx-pic .nx-mini path[data-i].on { fill: #f5b94a; }
 .nx-pic .nx-mini path[data-i].sel { fill: #b4630f; }
 .nx-pic .nx-mini .nx-node { display: none; }
+.uc-play.uc-play-r .uc-left, .uc-play.uc-play-r .uc-left * { animation: none !important; }   /* Sources | Applications: the left half doesn't change */
