@@ -6,7 +6,7 @@ jobs:
     steps:
       - run: |
           curl -sL "https://storage.googleapis.com/emb-prod-bkt-publicdata/public-downloads/yearly_full_release_long_format.csv" -o e.csv
-          ls -la e.csv; head -3 e.csv
+          ls -la e.csv; cat e.csv; echo; NEW=$(python3 -c "import csv;r=list(csv.DictReader(open('e.csv')));print(r[0]['new_url'])"); echo "NEW=$NEW"; curl -sL "$NEW" -o e.csv; ls -la e.csv; head -3 e.csv
           pip install -q pandas
           python - <<'PY'
           import pandas as pd
