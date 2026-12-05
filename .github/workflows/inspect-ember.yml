@@ -1,0 +1,20 @@
+name: Inspect Ember file (temporary)
+on: workflow_dispatch
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -sL "https://storage.googleapis.com/emb-prod-bkt-publicdata/public-downloads/yearly_full_release_long_format.csv" -o e.csv
+          ls -la e.csv; head -3 e.csv
+          pip install -q pandas
+          python - <<'PY'
+          import pandas as pd
+          df = pd.read_csv('e.csv', low_memory=False)
+          print('COLUMNS', list(df.columns))
+          for c in df.columns:
+              if df[c].dtype == object and df[c].nunique() < 60:
+                  print('VALUES', c, sorted(map(str, df[c].dropna().unique()))[:60])
+          print('YEARS', df['Year'].min() if 'Year' in df else '', df['Year'].max() if 'Year' in df else '')
+          print(df[df.iloc[:, 0].astype(str).str.contains('France')].head(12).to_string())
+          PY
