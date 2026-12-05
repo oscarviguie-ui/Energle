@@ -1,0 +1,135 @@
+name: Monthly data refresh
+
+# Every data source the game uses, one job each, on its own day so they build on each other:
+#   1st  ember    Ember's yearly electricity data  -> data/energle_data.json (the mixes), then tops up the daily answers
+#   2nd  cards    the clue cards' open sources     -> data/cards.json, the country pages, the sitemap
+#   3rd  energy   EIA's fuel use and production    -> data/energy.json
+#   4th  usage    UN energy statistics by sector   -> data/usage.json (Final energy)
+# Each script stops, publishing nothing, when its source breaks or returns less than what is live; a failed job sends
+# GitHub's usual failure email. By hand: Actions > Monthly data refresh > Run workflow, and pick a part ("all" runs
+# the four in order). Cards can also take a list of sources (blank = whatever is due; e.g. "wdi eia" or "--all").
+
+on:
+  schedule:
+    - cron: '0 6 1 * *'
+    - cron: '17 7 2 * *'
+    - cron: '30 6 3 * *'
+    - cron: '45 6 4 * *'
+  workflow_dispatch:
+    inputs:
+      part:
+        description: 'What to refresh'
+        type: choice
+        options: [ember, cards, energy, usage, all]
+        default: all
+      sources:
+        description: 'Cards only: sources to fetch (blank = whatever is due)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+
+jobs:
+  ember:
+    if: github.event.schedule == '0 6 1 * *' || inputs.part == 'ember' || inputs.part == 'all'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install pandas requests
+      - name: Download Ember's yearly data
+        run: curl -sfL "https://files.ember-energy.org/public-downloads/generation/outputs/release_generation_yearly_global.csv" -o ember.csv
+      - name: Rebuild data/energle_data.json
+        run: python scripts/refresh_data.py ember.csv
+      - name: Top up the daily answers in Supabase (never redraws existing puzzles)
+        env:
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python scripts/make_schedule.py
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/energle_data.json
+          git diff --staged --quiet || git commit -m "Auto-refresh: Ember data $(date +'%Y-%m')"
+          git pull --rebase --autostash && git push
+
+  cards:
+    needs: ember
+    if: ${{ !cancelled() && (github.event.schedule == '17 7 2 * *' || inputs.part == 'cards' || inputs.part == 'all') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install pandas requests pycountry entsoe-py pdfplumber
+      - name: Build cards.json
+        id: build
+        env:
+          EIA_API_KEY: ${{ secrets.EIA_API_KEY }}
+          ENTSOE_API_KEY: ${{ secrets.ENTSOE_API_KEY }}
+        run: |
+          set +e
+          python scripts/build_cards.py ${{ inputs.sources }}
+          echo "status=$?" >> "$GITHUB_OUTPUT"
+      - name: Rebuild the country pages and the sitemap
+        if: always()
+        run: python scripts/build_country_pages.py
+      - name: Commit the cards and the caches
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "github-actions[bot]@users.noreply.github.com"
+          for f in data/cards.json data/build/cards_raw.json data/build/cards_report.md data/build/power_cache.json data/build/elevation_cache.json country sitemap.xml; do if [ -e "$f" ]; then git add "$f"; fi; done
+          git diff --staged --quiet || git commit -m "Auto-refresh: clue cards and country pages $(date +'%Y-%m-%d')"
+          git pull --rebase --autostash && git push
+      - name: Fail loudly if the cards were not published
+        if: steps.build.outputs.status != '0'
+        run: |
+          echo "::error::cards.json was not fully refreshed - see data/build/cards_report.md"
+          exit 1
+
+  energy:
+    needs: ember
+    if: ${{ !cancelled() && (github.event.schedule == '30 6 3 * *' || inputs.part == 'energy' || inputs.part == 'all') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: EIA fuel use and production
+        run: python scripts/fetch_eia_energy.py
+      - name: Build the total energy data
+        run: python scripts/build_energy.py
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/build/eia_energy.json data/energy.json
+          git diff --staged --quiet || git commit -m "Auto-refresh: total energy data $(date +'%Y-%m-%d')"
+          git pull --rebase --autostash && git push
+
+  usage:
+    needs: energy
+    if: ${{ !cancelled() && (github.event.schedule == '45 6 4 * *' || inputs.part == 'usage' || inputs.part == 'all') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install pycountry
+      - name: Fetch UN energy statistics
+        run: python scripts/fetch_un_energy.py
+      - name: Build the Final energy data
+        run: python scripts/build_usage.py
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/build/un_energy.json data/usage.json
+          git diff --staged --quiet || git commit -m "Auto-refresh: energy use by sector $(date -u +%F)"
+          git pull --rebase --autostash && git push

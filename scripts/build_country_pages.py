@@ -1,7 +1,7 @@
 """Build one page per country: energle.org/country/<slug>/
 
 Each page is Energle itself, opened on Explore with that country picked (window.ENERGLE_COUNTRY, handled in
-globe/globe.js). Until today's puzzle is finished in that browser, the profile stays locked and the page shows only
+js/globe.js). Until today's puzzle is finished in that browser, the profile stays locked and the page shows only
 a few sentences about the country, in words with no figures at all; search engines see just those words. Once
 the puzzle is done, the full Explore profile opens, exactly as in the game.
 No ranking or "countries by share" pages: each page is about one country.

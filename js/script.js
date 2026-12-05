@@ -696,7 +696,7 @@ function tryBrowse() {
 }
 
 let ATLAS = { q: '', region: 'all', sort: 'name', view: 'globe', last: null };
-// The globe view exists only on the test page energle.org/globe/ (globe/globe.js)
+// The globe view exists only on the test page energle.org/globe/ (js/globe.js)
 const GLOBE_ATLAS = () => typeof globeOn === 'function' && globeOn();
 function renderBrowseScreen() {
   if (lineChart) { lineChart.destroy(); lineChart = null; }

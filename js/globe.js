@@ -29,9 +29,9 @@
 //   3. Shared map set-up: MapLibre GL on a globe, OpenFreeMap base map (no key, no quota), open AWS
 //      elevation tiles for the terrain, every country named in the game's own spelling.
 //  Libraries load from jsDelivr when a map first opens. Country shapes: Natural Earth 1:50m via
-//  world-atlas (public domain), globe/world.json. Map data: © OpenStreetMap contributors.
+//  world-atlas (public domain), data/world.json. Map data: © OpenStreetMap contributors.
 // ============================================================
-const GLOBE_DIR = 'globe/';
+// (its data: data/world.json; the update panel's map: img/explore-demo.svg)
 function globeOn() { return !!window.GLOBE_PAGE; }
 // THE TRADE FLOWS LAUNCH. Off: only the test pages (/globe/) have them. On: energle.org too, with what came with them:
 // the Trade flows layer and button, electricity sources switching it to power, the group colouring only its members,
@@ -69,7 +69,7 @@ function globeLoad() {
     if (![...document.styleSheets].some(s => s.href === GLOBE_CSS)) {
       const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = GLOBE_CSS; document.head.appendChild(l);
     }
-    const [topo] = await Promise.all([fetch(GLOBE_DIR + 'world.json').then(r => r.json()), ...GLOBE_LIBS.map(globeScript)]);
+    const [topo] = await Promise.all([fetch('data/world.json').then(r => r.json()), ...GLOBE_LIBS.map(globeScript)]);
     const known = new Set(COUNTRIES.map(c => c.iso3));
     GLOBE_GEO = topojson.feature(topo, topo.objects.countries);
     GLOBE_GEO.features = GLOBE_GEO.features.filter(f => known.has(f.properties.iso3));
@@ -1165,7 +1165,7 @@ function nxPicMaps(root) {        // the maps: Explore with a group and a countr
 }
 let NX_SVG = null;
 function nxMapSVG() {
-  if (!NX_SVG) NX_SVG = fetch(GLOBE_DIR + 'explore-demo.svg').then(r => r.ok ? r.text() : '').catch(() => '');
+  if (!NX_SVG) NX_SVG = fetch('img/explore-demo.svg').then(r => r.ok ? r.text() : '').catch(() => '');
   return NX_SVG;
 }
 const nxGen = v => v >= 1000 ? (v / 1000).toFixed(2) + ' PWh' : fmtTwh(v);
@@ -3548,7 +3548,7 @@ if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matche
 //  back into view, it asks load_games for the key's recent games: a game the other device has taken further (more
 //  guesses, or finished) replaces this one's and today's puzzle is shown again as it stands; a finished game here is
 //  never replaced. The key is the secret that "Use on another device" carries over, so only the player's own devices
-//  can read these games. Without the database functions (scripts/sql/player_games.sql) it all just does nothing.
+//  can read these games. Without the database functions (scripts/supabase.sql) it all just does nothing.
 // ============================================================
 const GS = { ok: true, sent: {}, busy: null, last: 0, started: false };
 function gsKey() { try { const k = localStorage.getItem(PLAYER_KEY_LS); return k && /^[0-9a-f]{32,64}$/.test(k) ? k : null; } catch (e) { return null; } }
@@ -3620,7 +3620,7 @@ document.addEventListener('DOMContentLoaded', () => {
 //  THIS NAME'S DEVICES (test). Each browser keeps a random device id; on opening it tells touch_device "this device,
 //  under this key, looks like an iPhone · Safari", and gets back every device on the key. When there is more than one,
 //  Stats says so under the name ("On 2 devices: this Mac, iPhone · today"), and so does the "Use on another device"
-//  window. Without the database function (scripts/sql/player_devices.sql) nothing shows.
+//  window. Without the database function (scripts/supabase.sql) nothing shows.
 // ============================================================
 let DEVICES = null, DEV_KEY = null;
 function deviceId() {
