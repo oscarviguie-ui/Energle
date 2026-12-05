@@ -5,16 +5,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          curl -sL "https://storage.googleapis.com/emb-prod-bkt-publicdata/public-downloads/yearly_full_release_long_format.csv" -o e.csv
-          ls -la e.csv; cat e.csv; echo; NEW=$(python3 -c "import csv;r=list(csv.DictReader(open('e.csv')));print(r[0]['new_url'])"); echo "NEW=$NEW"; curl -sL "$NEW" -o e.csv; ls -la e.csv; head -3 e.csv
+          curl -sL "https://files.ember-energy.org/public-downloads/generation/outputs/release_generation_yearly_global.csv" -o e.csv
           pip install -q pandas
           python - <<'PY'
           import pandas as pd
+          pd.set_option('display.width', 400); pd.set_option('display.max_columns', 40)
           df = pd.read_csv('e.csv', low_memory=False)
-          print('COLUMNS', list(df.columns))
-          for c in df.columns:
-              if df[c].dtype == object and df[c].nunique() < 60:
-                  print('VALUES', c, sorted(map(str, df[c].dropna().unique()))[:60])
-          print('YEARS', df['Year'].min() if 'Year' in df else '', df['Year'].max() if 'Year' in df else '')
-          print(df[df.iloc[:, 0].astype(str).str.contains('France')].head(12).to_string())
+          print('SOURCES', sorted(df['Electricity source'].dropna().unique()))
+          print('AREATYPES', sorted(df['Area type'].dropna().unique()))
+          f = df[(df['Area'] == 'France') & (df['Year'] == 2024)]
+          print(f[['Electricity source', 'Is aggregated source', 'Generation (TWh)', 'Share of generation (%)', 'Emissions intensity (gCO2e/kWh)', 'Capacity (GW)']].to_string())
+          c = df[df['Area type'] == 'Country or economy']
+          print('COUNTRIES', c['ISO 3 code'].nunique(), 'LATEST', c.groupby('ISO 3 code')['Year'].max().value_counts().to_dict())
+          for col in df.columns:
+              if 'capita' in col.lower() or 'demand' in col.lower() or 'import' in col.lower(): print('COL', col)
           PY
