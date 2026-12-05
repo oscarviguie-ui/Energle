@@ -23,8 +23,8 @@ import json, sys
 try:
     import pycountry
     NUM = {c.numeric: c.alpha_3 for c in pycountry.countries}
-except ImportError:
-    NUM = {}
+except ImportError:      # without it only the hand-written codes below match (10 countries): stop rather than publish that
+    sys.exit('pycountry is missing (pip install pycountry): it matches the UN country codes')
 OVERRIDE = {'251': 'FRA', '757': 'CHE', '579': 'NOR', '842': 'USA', '699': 'IND', '382': 'ITA', '381': 'ITA', '711': 'ZAF', '412': 'XKX', '158': 'TWN'}
 AGG = {'0100': ('0110', '0121', '0129'), '0200': ('0210', '0220')}
 SKIP = {'5212', '5222', '5232', '8000T', '7000G', '7000H', '7000N', '7000O', '7000S', '7000T', '7000W', 'EC', 'GR', 'WF', '9101'}
@@ -150,5 +150,13 @@ for v in out.values():
         w['e'] = [a + b for a, b in zip(w['e'], d['e'])]; w['s'] = [a + b for a, b in zip(w['s'], d['s'])]; w['n'] += 1
 n_all = len(out)
 out['__world__'] = {y: {'e': [round(x, 1) for x in w['e']], 's': [round(x, 1) for x in w['s']]} for y, w in world.items() if w['n'] == n_all}
+# never replace a fuller file with a thinner one: fewer than 90% of the countries already published means something broke
+try:
+    before = sum(1 for k in json.load(open('data/usage.json')) if not k.startswith('__'))
+except Exception:
+    before = 0
+now = sum(1 for k in out if not k.startswith('__'))
+if before >= 20 and now < 0.9 * before:
+    sys.exit('NOT WRITTEN: %d countries, %d published now; missing: %s' % (now, before, missing[:20]))
 json.dump(out, open('data/usage.json', 'w'), separators=(',', ':'))
 print(n_all, 'countries; missing:', missing, '; world years:', min(out['__world__']), '-', max(out['__world__']), file=sys.stderr)

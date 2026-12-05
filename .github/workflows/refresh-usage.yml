@@ -10,6 +10,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
+      - name: Install pycountry (matches the UN country codes)
+        run: pip install pycountry
       - name: Fetch UN energy statistics
         run: python scripts/fetch_un_energy.py
       - name: Build the game file
