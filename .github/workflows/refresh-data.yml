@@ -21,13 +21,11 @@ jobs:
       - name: Install dependencies
         run: pip install pandas requests
 
-      - name: Download latest Ember CSV
-        run: |
-          curl -L "https://storage.googleapis.com/emb-prod-bkt-publicdata/public-downloads/yearly_full_release_long_format.csv" \
-            -o yearly_full_release_long_format.csv
+      - name: Download Ember's yearly data (its address since Dec 2026)
+        run: curl -sfL "https://files.ember-energy.org/public-downloads/generation/outputs/release_generation_yearly_global.csv" -o ember.csv
 
-      - name: Rebuild data/energle_data.json
-        run: python scripts/refresh_data.py
+      - name: Rebuild data/energle_data.json (stops, writing nothing, if Ember's layout changes or countries go missing)
+        run: python scripts/refresh_data.py ember.csv
 
       - name: Top up the daily answers in Supabase (never redraws existing puzzles)
         env:

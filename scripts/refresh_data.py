@@ -95,9 +95,12 @@ for _, r in w.iterrows():
 if not world:
     world = old.get('__world_dpc__', {})
 
-# report, and the guard
+# a published country Ember no longer lists keeps its last published figures (a past or future puzzle may need it)
 gone = sorted(set(old_c) - set(result))
-print('countries: %d (published: %d); gone: %s' % (len(result), len(old_c), gone[:20]))
+for k in gone:
+    result[k] = old_c[k]
+# report, and the guard
+print('countries: %d (published: %d); not in Ember any more, kept as published: %s' % (len(result), len(old_c), gone[:20]))
 print('latest years:', {y: sum(1 for v in result.values() if v['latestYear'] == y) for y in sorted({v['latestYear'] for v in result.values()})})
 for k in ('France', 'India', 'United States of America', 'Togo'):
     if k in result and k in old_c:
@@ -105,7 +108,7 @@ for k in ('France', 'India', 'United States of America', 'Togo'):
         print('  %s %s: total %s -> %s TWh, demand %s -> %s, CO2 %s -> %s, dpc %s -> %s' % (k, ly, a['years'].get(ly, {}).get('Total'), b['years'][ly]['Total'],
               a['years'].get(ly, {}).get('Demand'), b['years'][ly]['Demand'], a['years'].get(ly, {}).get('CO2'), b['years'][ly].get('CO2'), a['dpc'].get(ly), b['dpc'].get(ly)))
 print('world dpc tail:', list(world.items())[-3:], '(published:', list(old.get('__world_dpc__', {}).items())[-3:], ')')
-if len(result) < 0.9 * len(old_c):
+if len(result) - len(gone) < 0.9 * len(old_c):
     sys.exit('NOT WRITTEN: %d countries, %d published' % (len(result), len(old_c)))
 if CHECK:
     sys.exit(0)
