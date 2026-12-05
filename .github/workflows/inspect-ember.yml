@@ -4,19 +4,8 @@ jobs:
   look:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - run: |
-          curl -sL "https://files.ember-energy.org/public-downloads/generation/outputs/release_generation_yearly_global.csv" -o e.csv
-          pip install -q pandas
-          python - <<'PY'
-          import pandas as pd
-          pd.set_option('display.width', 400); pd.set_option('display.max_columns', 40)
-          df = pd.read_csv('e.csv', low_memory=False)
-          print('SOURCES', sorted(df['Electricity source'].dropna().unique()))
-          print('AREATYPES', sorted(df['Area type'].dropna().unique()))
-          f = df[(df['Area'] == 'France') & (df['Year'] == 2024)]
-          print(f[['Electricity source', 'Is aggregated source', 'Generation (TWh)', 'Share of generation (%)', 'Emissions intensity (gCO2e/kWh)', 'Capacity (GW)']].to_string())
-          c = df[df['Area type'] == 'Country or economy']
-          print('COUNTRIES', c['ISO 3 code'].nunique(), 'LATEST', c.groupby('ISO 3 code')['Year'].max().value_counts().to_dict())
-          for col in df.columns:
-              if 'capita' in col.lower() or 'demand' in col.lower() or 'import' in col.lower(): print('COL', col)
-          PY
+          curl -sfL "https://files.ember-energy.org/public-downloads/generation/outputs/release_generation_yearly_global.csv" -o ember.csv
+          pip install -q pandas requests
+          python scripts/refresh_data.py ember.csv --check

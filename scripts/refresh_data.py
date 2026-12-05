@@ -1,176 +1,113 @@
-import pandas as pd, json
+"""Ember's yearly electricity data -> data/energle_data.json (the game's mixes).
 
-df = pd.read_csv('yearly_full_release_long_format.csv')
+Since Dec 2026 Ember publishes one row per area, year and source, with metrics as columns:
+  https://files.ember-energy.org/public-downloads/generation/outputs/release_generation_yearly_global.csv
+Generation by source, 'Net imports' and 'Demand' are rows (TWh in 'Generation (TWh)'); the power sector's carbon
+intensity is on the 'Total generation' row. Demand per capita is no longer published: it is demand / population, the
+population from the World Bank (SP.POP.TOTL), or, if that is unreachable, the population implied by the figures already
+published (demand / demand per capita), carried forward.
 
-# --- Electricity generation ---
-sources = ['Coal','Gas','Nuclear','Hydro','Wind','Solar','Bioenergy',
-           'Other Renewables','Other Fossil','Total Generation']
-gen = df[
-    (df['Category'] == 'Electricity generation') &
-    (df['Area type'] == 'Country or economy') &
-    (df['Unit'] == 'TWh') &
-    (df['Variable'].isin(sources))
-][['Area','ISO 3 code','Year','Variable','Value']].copy()
-gen['Value'] = gen['Value'].fillna(0).round(2)
+Safe by design: country names are kept from the published file (the game keys on them), and nothing is written if the
+result covers fewer than 90% of the countries already published.
+Usage: python scripts/refresh_data.py ember.csv [--check]   (--check: report what would change, write nothing)"""
+import json, sys
+import pandas as pd
 
-# --- Net imports ---
-imp = df[
-    (df['Category'] == 'Electricity imports') &
-    (df['Area type'] == 'Country or economy') &
-    (df['Unit'] == 'TWh') &
-    (df['Variable'] == 'Net Imports')
-][['Area','ISO 3 code','Year','Value']].copy()
-imp['Value'] = imp['Value'].fillna(0).round(2)
-imp_lookup = {}
-for (area, iso3), grp in imp.groupby(['Area','ISO 3 code']):
-    imp_lookup[(area, iso3)] = {int(r['Year']): r['Value'] for _, r in grp.iterrows()}
+SRC = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith('--') else 'ember.csv'
+CHECK = '--check' in sys.argv
+OUT = 'data/energle_data.json'
+SOURCES = {'Coal': 'Coal', 'Gas': 'Gas', 'Nuclear': 'Nuclear', 'Hydro': 'Hydro', 'Wind': 'Wind', 'Solar': 'Solar',
+           'Bioenergy': 'Bioenergy', 'Other renewables': 'Other Renewables', 'Other fossil': 'Other Fossil'}
 
-# --- Demand ---
-dem = df[
-    (df['Category'] == 'Electricity demand') &
-    (df['Area type'] == 'Country or economy') &
-    (df['Unit'] == 'TWh') &
-    (df['Variable'] == 'Demand')
-][['Area','ISO 3 code','Year','Value']].copy()
-dem['Value'] = dem['Value'].fillna(0).round(2)
-dem_lookup = {}
-for (area, iso3), grp in dem.groupby(['Area','ISO 3 code']):
-    dem_lookup[(area, iso3)] = {int(r['Year']): r['Value'] for _, r in grp.iterrows()}
+old = json.load(open(OUT))
+old_c = {k: v for k, v in old.items() if not k.startswith('__')}
+name_of = {v['iso3']: k for k, v in old_c.items()}            # the game's names, by ISO3
+coords = {v['iso3']: (v['lat'], v['lng']) for v in old_c.values()}
 
-# --- CO2 intensity of electricity (gCO2/kWh), for the smoke on the latest-mix chart ---
-co2 = df[
-    (df['Category'] == 'Power sector emissions') &
-    (df['Area type'] == 'Country or economy') &
-    (df['Variable'] == 'CO2 intensity') &
-    (df['Unit'] == 'gCO2/kWh')
-][['Area','ISO 3 code','Year','Value']].copy()
-co2_lookup = {}
-for (area, iso3), grp in co2.groupby(['Area','ISO 3 code']):
-    co2_lookup[(area, iso3)] = {int(r['Year']): round(float(r['Value']), 1) for _, r in grp.iterrows() if pd.notna(r['Value'])}
+df = pd.read_csv(SRC, low_memory=False)
+need = {'Area', 'ISO 3 code', 'Year', 'Area type', 'Electricity source', 'Generation (TWh)', 'Emissions intensity (gCO2e/kWh)'}
+if not need <= set(df.columns):
+    sys.exit('Ember changed its file again: missing columns %s' % sorted(need - set(df.columns)))
+cty = df[df['Area type'] == 'Country or economy']
+val = lambda r: float(r['Generation (TWh)']) if pd.notna(r['Generation (TWh)']) else 0.0
 
-# --- Demand per capita ---
-dpc = df[
-    (df['Variable'] == 'Demand per capita') &
-    (df['Area type'] == 'Country or economy') &
-    (df['Unit'] == 'MWh')
-][['Area','ISO 3 code','Year','Value']].copy()
-dpc['Value'] = dpc['Value'].fillna(0).round(2)
-dpc_lookup = {}
-for (area, iso3), grp in dpc.groupby(['Area','ISO 3 code']):
-    dpc_lookup[iso3] = {int(r['Year']): r['Value'] for _, r in grp.iterrows()}
+# population: the World Bank, else implied by what is already published
+pop = {}
+try:
+    import requests
+    j = requests.get('https://api.worldbank.org/v2/country/all/indicator/SP.POP.TOTL', params={'format': 'json', 'per_page': 20000, 'date': '2000:2026'}, timeout=60).json()
+    for r in j[1] or []:
+        if r.get('value') and r.get('countryiso3code'):
+            pop.setdefault(r['countryiso3code'], {})[int(r['date'])] = float(r['value'])
+    print('World Bank population:', len(pop), 'areas')
+except Exception as e:
+    print('World Bank population unavailable (%s): using the population implied by the published figures' % e)
+implied = {}
+for v in old_c.values():
+    for y, d in v['years'].items():
+        dpc = v.get('dpc', {}).get(y)
+        if dpc and d.get('Demand'):
+            implied.setdefault(v['iso3'], {})[int(y)] = d['Demand'] * 1e6 / dpc      # TWh / (MWh per person) = people
+def people(iso, year):
+    for s in (pop.get(iso, {}), implied.get(iso, {})):
+        ys = [y for y in s if y <= year] or list(s)
+        if ys:
+            return s[max(ys) if any(y <= year for y in s) else min(ys)]
+    return None
 
-# --- World average demand per capita ---
-world_dpc = df[
-    (df['Variable'] == 'Demand per capita') &
-    (df['Area'] == 'World') &
-    (df['Unit'] == 'MWh')
-][['Year','Value']].copy()
-world_avg = {int(r['Year']): round(r['Value'], 2) for _, r in world_dpc.iterrows()}
-
-# --- Country coordinates (ISO3 -> lat, lng) ---
-coords = {
-  'AFG':(33.93,67.71),'ALB':(41.15,20.17),'DZA':(28.03,1.66),'AGO':(-11.20,17.87),
-  'ARG':(-38.42,-63.62),'ARM':(40.07,45.04),'AUS':(-25.27,133.78),'AUT':(47.52,14.55),
-  'AZE':(40.14,47.58),'BHS':(25.03,-77.40),'BHR':(26.02,50.55),'BGD':(23.68,90.36),
-  'BLR':(53.71,27.95),'BEL':(50.50,4.47),'BLZ':(17.19,-88.50),'BEN':(9.31,2.32),
-  'BTN':(27.51,90.43),'BOL':(-16.29,-63.59),'BIH':(43.92,17.68),'BWA':(-22.33,24.68),
-  'BRA':(-14.24,-51.93),'BRN':(4.54,114.73),'BGR':(42.73,25.49),'BFA':(12.36,-1.56),
-  'BDI':(-3.37,29.92),'CPV':(16.54,-23.04),'KHM':(12.57,104.99),'CMR':(7.37,12.35),
-  'CAN':(56.13,-106.35),'CAF':(6.61,20.94),'TCD':(15.45,18.73),'CHL':(-35.67,-71.54),
-  'CHN':(35.86,104.19),'COL':(4.57,-74.30),'COM':(-11.87,43.87),'COD':(-4.04,21.76),
-  'COG':(-0.23,15.83),'CRI':(9.75,-83.75),'CIV':(7.54,-5.55),'HRV':(45.10,15.20),
-  'CUB':(21.52,-77.78),'CYP':(35.13,33.43),'CZE':(49.82,15.47),'DNK':(56.26,9.50),
-  'DJI':(11.83,42.59),'DOM':(18.74,-70.16),'ECU':(-1.83,-78.18),'EGY':(26.82,30.80),
-  'SLV':(13.79,-88.90),'GNQ':(1.65,10.27),'ERI':(15.18,39.78),'EST':(58.60,25.01),
-  'SWZ':(-26.52,31.47),'ETH':(9.15,40.49),'FJI':(-16.58,179.41),'FIN':(61.92,25.75),
-  'FRA':(46.23,2.21),'GAB':(-0.80,11.61),'GMB':(13.44,-15.31),'GEO':(42.32,43.36),
-  'DEU':(51.17,10.45),'GHA':(7.95,-1.02),'GRC':(39.07,21.82),'GTM':(15.78,-90.23),
-  'GIN':(9.95,-11.82),'GNB':(11.80,-15.18),'GUY':(4.86,-58.93),'HTI':(18.97,-72.29),
-  'HND':(15.20,-86.24),'HUN':(47.16,19.50),'ISL':(64.96,-19.02),'IND':(20.59,78.96),
-  'IDN':(-0.79,113.92),'IRN':(32.43,53.69),'IRQ':(33.22,43.68),'IRL':(53.41,-8.24),
-  'ISR':(31.05,34.85),'ITA':(41.87,12.57),'JAM':(18.11,-77.30),'JPN':(36.20,138.25),
-  'JOR':(30.59,36.24),'KAZ':(48.02,66.92),'KEN':(-0.02,37.91),'PRK':(40.34,127.51),
-  'KOR':(35.91,127.77),'XKX':(42.60,20.90),'KWT':(29.34,47.49),'KGZ':(41.20,74.77),
-  'LAO':(19.86,102.50),'LVA':(56.88,24.60),'LBN':(33.85,35.86),'LSO':(-29.61,28.23),
-  'LBR':(6.43,-9.43),'LBY':(26.34,17.23),'LTU':(55.17,23.88),'LUX':(49.82,6.13),
-  'MDG':(-18.77,46.87),'MWI':(-13.25,34.30),'MYS':(4.21,101.98),'MDV':(3.20,73.22),
-  'MLI':(17.57,-3.99),'MLT':(35.94,14.37),'MRT':(21.01,-10.94),'MUS':(-20.35,57.55),
-  'MEX':(23.63,-102.55),'MDA':(47.41,28.37),'MNG':(46.86,103.85),'MNE':(42.71,19.37),
-  'MAR':(31.79,-7.09),'MOZ':(-18.67,35.53),'MMR':(16.87,96.08),'NAM':(-22.96,18.49),
-  'NPL':(28.39,84.12),'NLD':(52.13,5.29),'NZL':(-40.90,174.89),'NIC':(12.87,-85.21),
-  'NER':(17.61,8.08),'NGA':(9.08,8.68),'MKD':(41.61,21.75),'NOR':(60.47,8.47),
-  'OMN':(21.51,55.92),'PAK':(30.38,69.35),'PAN':(8.54,-80.78),'PNG':(-6.31,143.96),
-  'PRY':(-23.44,-58.44),'PER':(-9.19,-75.02),'PHL':(12.88,121.77),'POL':(51.92,19.15),
-  'PRT':(39.40,-8.22),'QAT':(25.35,51.18),'ROU':(45.94,24.97),'RUS':(61.52,105.32),
-  'RWA':(-1.94,29.87),'SAU':(23.89,45.08),'SEN':(14.50,-14.45),'SRB':(44.02,21.01),
-  'SLE':(8.46,-11.78),'SGP':(1.35,103.82),'SVK':(48.67,19.70),'SVN':(46.15,14.99),
-  'SOM':(5.15,46.20),'ZAF':(-30.56,22.94),'SSD':(7.86,29.70),'ESP':(40.46,-3.75),
-  'LKA':(7.87,80.77),'SDN':(12.86,30.22),'SUR':(3.92,-56.03),'SWE':(60.13,18.64),
-  'CHE':(46.82,8.23),'SYR':(34.80,38.99),'TWN':(23.70,121.00),'TJK':(38.86,71.28),
-  'TZA':(-6.37,34.89),'THA':(15.87,100.99),'TLS':(-8.87,125.73),'TGO':(8.62,0.82),
-  'TTO':(10.69,-61.22),'TUN':(33.89,9.54),'TUR':(38.96,35.24),'TKM':(38.97,59.56),
-  'UGA':(1.37,32.29),'UKR':(48.38,31.17),'ARE':(23.42,53.85),'GBR':(55.38,-3.44),
-  'USA':(37.09,-95.71),'URY':(-32.52,-55.77),'UZB':(41.38,64.59),'VEN':(6.42,-66.59),
-  'VNM':(14.06,108.28),'YEM':(15.55,48.52),'ZMB':(-13.13,27.85),'ZWE':(-19.02,29.15),
-  'PSE':(31.95,35.23),'PRI':(18.22,-66.59),
-}
-
-# --- Build output ---
 result = {}
-for (area, iso3), group in gen.groupby(['Area','ISO 3 code']):
-    if iso3 not in coords:
+for iso, g in cty.groupby('ISO 3 code'):
+    if iso not in coords:          # the game's 173 countries (their map points come from the published file)
         continue
-    lat, lng    = coords[iso3]
-    imp_years   = imp_lookup.get((area, iso3), {})
-    dem_years   = dem_lookup.get((area, iso3), {})
-    dpc_years   = dpc_lookup.get(iso3, {})
-    co2_years   = co2_lookup.get((area, iso3), {})
-
-    years = {}
-    for year, ygroup in group.groupby('Year'):
-        row = {}
-        for _, r in ygroup.iterrows():
-            row[r['Variable']] = r['Value']
-        if row.get('Total Generation', 0) > 0:
-            net_imp = imp_years.get(int(year), 0)
-            demand  = dem_years.get(int(year), 0)
-            years[int(year)] = {
-                'Coal':             row.get('Coal', 0),
-                'Gas':              row.get('Gas', 0),
-                'Nuclear':          row.get('Nuclear', 0),
-                'Hydro':            row.get('Hydro', 0),
-                'Wind':             row.get('Wind', 0),
-                'Solar':            row.get('Solar', 0),
-                'Bioenergy':        row.get('Bioenergy', 0),
-                'Other Renewables': row.get('Other Renewables', 0),
-                'Other Fossil':     row.get('Other Fossil', 0),
-                'Total':            row.get('Total Generation', 0),
-                'NetImports':       round(net_imp, 2),
-                'Demand':           round(demand, 2),
-            }
-            if int(year) in co2_years:
-                years[int(year)]['CO2'] = co2_years[int(year)]
+    years, dpc = {}, {}
+    for year, gy in g.groupby('Year'):
+        row = {r['Electricity source']: r for _, r in gy.iterrows()}
+        tot = row.get('Total generation')
+        if tot is None or val(tot) <= 0:
+            continue
+        y = {k2: round(val(row[k]), 2) if k in row else 0 for k, k2 in SOURCES.items()}
+        y['Total'] = round(val(tot), 2)
+        y['NetImports'] = round(val(row['Net imports']), 2) if 'Net imports' in row else 0
+        y['Demand'] = round(val(row['Demand']), 2) if 'Demand' in row else 0
+        ci = tot['Emissions intensity (gCO2e/kWh)']
+        if pd.notna(ci):
+            y['CO2'] = round(float(ci), 1)
+        years[str(int(year))] = y
+        p = people(iso, int(year))
+        if p and y['Demand'] > 0:
+            dpc[str(int(year))] = round(y['Demand'] * 1e6 / p, 2)
     if not years:
         continue
+    latest = max(years, key=int)
+    lat, lng = coords[iso]
+    result[name_of[iso]] = {'iso3': iso, 'lat': lat, 'lng': lng, 'years': years, 'dpc': dpc,
+                            'latestYear': int(latest), 'latestDpc': dpc.get(latest) or (dpc[max(dpc, key=int)] if dpc else None)}
 
-    latest_year = max(years.keys())
-    latest_dpc  = dpc_years.get(latest_year) or (
-        dpc_years.get(max(dpc_years.keys())) if dpc_years else None)
+# the world's demand per capita: world demand / world population
+w = df[(df['Area'] == 'World') & (df['Electricity source'] == 'Demand')]
+world = {}
+for _, r in w.iterrows():
+    p = people('WLD', int(r['Year']))
+    if p is None and str(int(r['Year'])) in old.get('__world_dpc__', {}):
+        world[str(int(r['Year']))] = old['__world_dpc__'][str(int(r['Year']))]
+    elif p:
+        world[str(int(r['Year']))] = round(val(r) * 1e6 / p, 2)
+if not world:
+    world = old.get('__world_dpc__', {})
 
-    result[area] = {
-        'iso3':       iso3,
-        'lat':        lat,
-        'lng':        lng,
-        'years':      years,
-        'dpc':        dpc_years,
-        'latestYear': latest_year,
-        'latestDpc':  latest_dpc,
-    }
-
-# Prepend world average DPC
-final = {'__world_dpc__': world_avg, **result}
-
-with open('data/energle_data.json', 'w') as f:
-    json.dump(final, f, separators=(',', ':'))
-
-print(f"Done. Countries: {len(result)}")
+# report, and the guard
+gone = sorted(set(old_c) - set(result))
+print('countries: %d (published: %d); gone: %s' % (len(result), len(old_c), gone[:20]))
+print('latest years:', {y: sum(1 for v in result.values() if v['latestYear'] == y) for y in sorted({v['latestYear'] for v in result.values()})})
+for k in ('France', 'India', 'United States of America', 'Togo'):
+    if k in result and k in old_c:
+        a, b = old_c[k], result[k]; ly = str(b['latestYear'])
+        print('  %s %s: total %s -> %s TWh, demand %s -> %s, CO2 %s -> %s, dpc %s -> %s' % (k, ly, a['years'].get(ly, {}).get('Total'), b['years'][ly]['Total'],
+              a['years'].get(ly, {}).get('Demand'), b['years'][ly]['Demand'], a['years'].get(ly, {}).get('CO2'), b['years'][ly].get('CO2'), a['dpc'].get(ly), b['dpc'].get(ly)))
+print('world dpc tail:', list(world.items())[-3:], '(published:', list(old.get('__world_dpc__', {}).items())[-3:], ')')
+if len(result) < 0.9 * len(old_c):
+    sys.exit('NOT WRITTEN: %d countries, %d published' % (len(result), len(old_c)))
+if CHECK:
+    sys.exit(0)
+json.dump({'__world_dpc__': world, **result}, open(OUT, 'w'), separators=(',', ':'))
+print('Done. Countries:', len(result))
