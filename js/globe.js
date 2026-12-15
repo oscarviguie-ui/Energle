@@ -3740,7 +3740,8 @@ document.addEventListener('DOMContentLoaded', () => {
 //  the others as small links; Dlehunt takes ratings, so its link asks for one. (None of them shows a rating yet.)
 // ============================================================
 // [name, page, icon in img/listed/, rating ([stars, count], as the site showed it on 30 Nov 2026) or a call to rate]
-const LISTED_ON = [
+const LISTED_ON = [     // (Nestdle's hosted badge stopped loading in Dec 2026: it is a chip like the rest, with our own copy of its icon)
+  ['Nestdle', 'https://www.nestdle.com/games/energle.html?utm_source=badge', 'nestdle.svg'],
   ['Listdle', 'https://listdle.com/games/energle', 'listdle.svg', [5, 3]],
   ['The Dles', 'https://dles.aukspot.com/', 'dles.png'],
   ['DLE Games', 'https://dlegames.gg/game/energle/', 'dlegames.svg'],
@@ -3751,7 +3752,6 @@ const LISTED_ON = [
 const LISTED_STAR = '<svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><path fill="currentColor" d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>';
 function listedHTML() {
   return '<div class="ft-listed"><span class="ft-listed-l">Listed on</span>'
-    + '<a class="ft-badge" href="https://www.nestdle.com/games/energle.html?utm_source=badge" target="_blank" rel="noopener"><img src="https://www.nestdle.com/img/badge.svg" alt="Listed on Nestdle" width="200" height="48" loading="lazy"></a>'
     + LISTED_ON.map(([n, u, ic, r]) => {
       const rate = Array.isArray(r) ? '<span class="ft-rate" title="' + r[0] + ' out of 5 from ' + r[1] + ' ratings">' + LISTED_STAR + r[0].toFixed(1) + ' <span class="ft-rn">(' + r[1] + ')</span></span>'
         : r ? '<span class="ft-rate">' + LISTED_STAR + r + '</span>' : '';
