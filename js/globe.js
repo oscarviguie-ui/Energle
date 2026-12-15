@@ -225,7 +225,12 @@ function globeAggregate(rid) {
   const members = COUNTRIES.filter(groupOf(rid).test);
   const yrsCount = {}; members.forEach(c => { yrsCount[c.latestYear] = (yrsCount[c.latestYear] || 0) + 1; });
   const latest = +Object.entries(yrsCount).sort((a, b) => b[1] - a[1] || b[0] - a[0])[0][0];
-  const first = Math.min(...members.map(c => Math.min(...Object.keys(ALL_DATA[c.name].years).map(Number))));
+  const startOf = c => Math.min(...Object.keys(ALL_DATA[c.name].years).map(Number));
+  const now = c => (ALL_DATA[c.name].years[c.latestYear] || {}).Total || 0, all = members.reduce((a, c) => a + now(c), 0);
+  let first = Math.min(...members.map(startOf));
+  // start where the members with data make at least 95% of the group's generation today: earlier, only a few countries
+  // (Ember goes back to 1985 for some) and the total would look like it grew as they joined
+  while (first < latest && members.reduce((a, c) => a + (startOf(c) <= first ? now(c) : 0), 0) < 0.95 * all) first++;
   const years = {}, dpc = {};
   for (let y = first; y <= latest; y++) {
     const o = { Total: 0, Demand: 0, NetImports: 0 }; let co2 = 0, co2Gen = 0, pop = 0, popDem = 0;
@@ -4288,7 +4293,9 @@ function fxShade(i) {
 async function fxShowOnMap(what) {
   const c = COUNTRIES.find(x => x.iso3 === target.iso3); if (!c) return;
   // pressed again: off
-  if (what === 'trade' && TR_DAILY) return trDailyOff();
+  const kind = what === 'power' ? 'power' : 'fuel';
+  if ((what === 'trade' || what === 'power') && TR_DAILY && TR.kind === kind) return trDailyOff();
+  if ((what === 'trade' || what === 'power') && TR_DAILY) { TR.kind = kind; TR.fuel = null; trDraw(true); fxMapButtons(true); return; }   // the other kind showing: switch
   if (what === 'fe' && FX_SHADE !== null) return fxShadeOff();
   if (TR.on && !TR_DAILY) trSet(false);                     // Explore's layer, left on: off first
   if (typeof GMAP_ON !== 'undefined' && !GMAP_ON) gmapShow(true);
@@ -4299,7 +4306,7 @@ async function fxShowOnMap(what) {
   // the map's credits folded behind their (i): the key takes the bottom
   const fold = () => document.querySelectorAll('#gm-card .maplibregl-ctrl-attrib').forEach(a => { a.classList.remove('maplibregl-compact-show'); a.removeAttribute('open'); });
   fold(); GMAP.once('idle', fold); setTimeout(fold, 2500);
-  if (what === 'trade') { fxShadeOff(); TR_DAILY = c; TR.kind = 'fuel'; TR.side = 'both'; TR.fuel = null; TR.auto = false; TR.open = false; trSet(true, true); fxMapButtons(true); return; }
+  if (what === 'trade' || what === 'power') { fxShadeOff(); TR_DAILY = c; TR.kind = kind; TR.side = 'both'; TR.fuel = null; TR.auto = false; TR.open = false; trSet(true, true); fxMapButtons(true); return; }
   trDailyOff();
   let best = 0, bv = -1;
   for (let i = 0; i < UC_SOURCES.length; i++) { const v = ((ucShares('s', i) || []).find(x => x[0] === c.iso3) || [])[1] || 0; if (v > bv) { bv = v; best = i; } }
@@ -4311,7 +4318,7 @@ function fxMapButtons(sync) {
   const place = (host, what) => {
     if (!host) return; let b = host.querySelector('.fx-map');
     if (!on) { if (b) b.remove(); return; }
-    const on2 = what === 'trade' ? !!TR_DAILY : FX_SHADE !== null;
+    const on2 = what === 'trade' ? !!TR_DAILY && TR.kind === 'fuel' : what === 'power' ? !!TR_DAILY && TR.kind === 'power' : FX_SHADE !== null;
     if (b) {      // only what changed: a write here is a change the page's watchers (this one included) react to
       if (b.getAttribute('aria-pressed') !== String(on2)) b.setAttribute('aria-pressed', String(on2));
       const t = b.querySelector('.fx-t'), want = on2 ? 'Hide from map' : 'Show on map'; if (t && t.textContent !== want) t.textContent = want;
@@ -4328,6 +4335,11 @@ function fxMapButtons(sync) {
   place(th, 'trade');
   const tb = th && th.querySelector('.fx-map'), cost = th && th.querySelector('.ic-cost');   // before the card's cost badge, at the right
   if (tb && cost && tb.nextElementSibling !== cost) cost.before(tb);
+  const power = [...document.querySelectorAll('#clue-cards .ic-card')].find(cd => cd.querySelector('.et-body') && !cd.classList.contains('is-empty'));
+  const pw = power && power.querySelector('.ic-head');
+  place(pw, 'power');
+  const pb = pw && pw.querySelector('.fx-map'), pc = pw && pw.querySelector('.ic-cost');
+  if (pb && pc && pb.nextElementSibling !== pc) pc.before(pb);
   document.querySelectorAll('#use-card .fx-map').forEach(b => b.remove());   // Final energy: no map button (its colours are Explore's)
 }
 if (trOnLive()) document.addEventListener('DOMContentLoaded', () => {

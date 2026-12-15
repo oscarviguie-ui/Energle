@@ -5905,3 +5905,10 @@ body.ex-test .gl-shade { bottom: 9px; }
 .nx-pic .nx-mini path[data-i].sel { fill: #b4630f; }
 .nx-pic .nx-mini .nx-node { display: none; }
 .uc-play.uc-play-r .uc-left, .uc-play.uc-play-r .uc-left * { animation: none !important; }   /* Sources | Applications: the left half doesn't change */
+/* very tall screens (cards under the globe and under the profile): Final energy comes after both columns, full width,
+   then the footer; before, it took the second row and ran over the profile's cards */
+@media (min-width: 1100px) {
+  body.gl-stack.at-globe .gl-layout.gl-cols { grid-template-rows: auto auto 1fr auto auto; }
+  body.gl-stack.at-globe .gl-layout.gl-cols > #use-card { grid-row: 4; grid-column: 1 / -1; }
+  body.gl-stack.at-globe .gl-layout.gl-cols > footer { grid-row: 5; }
+}
