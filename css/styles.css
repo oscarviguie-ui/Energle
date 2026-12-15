@@ -5912,3 +5912,8 @@ body.ex-test .gl-shade { bottom: 9px; }
   body.gl-stack.at-globe .gl-layout.gl-cols > #use-card { grid-row: 4; grid-column: 1 / -1; }
   body.gl-stack.at-globe .gl-layout.gl-cols > footer { grid-row: 5; }
 }
+/* Explore, map beside the panel: the page is held at least a screen tall, and a grid hands that spare height to its rows,
+   so on a tall window the map's row grew past the panel (an empty strip under the chips). The spare height goes below. */
+@media (min-width: 1100px) {
+  body.ex-test.ex-rowlock.at-globe:not(.ex-bigmap) .gl-layout { align-content: start; }
+}

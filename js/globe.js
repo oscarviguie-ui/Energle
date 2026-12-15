@@ -411,11 +411,15 @@ let GLOBE_COL_RO = null, GLOBE_COL_H = 0, GLOBE_COL_RT = null, GLOBE_COL_MO = nu
 // Tall laptop screens: when the profile leaves room under it for a clue card, the cards are stacked below it instead of
 // behind tabs (nothing is stretched to fill the height); the tabs then jump to each card, and follow the scrolling.
 const GLOBE_STACK_ROOM = 300;
+// Off since Dec 2026: on tall screens it spread the tabbed cards under the globe and the charts while the tabs stayed,
+// and the two columns no longer lined up. Every laptop and desktop now gets the same layout: the map beside the panel
+// and its tabs, Final energy underneath.
+const GLOBE_STACK = false;
 function globeStackFit() {
   const side = document.getElementById('gl-side'), prof = document.getElementById('gl-pane-profile'), cc = document.getElementById('clue-cards');
   const wide = document.body.classList.contains('at-globe') && matchMedia('(min-width: 1100px)').matches;
   let stack = false;
-  if (wide && side && prof && cc && cc.querySelector('.ic-card')) {
+  if (GLOBE_STACK && wide && side && prof && cc && cc.querySelector('.ic-card')) {
     const ph = prof.hidden, ch = cc.hidden; prof.hidden = false; cc.hidden = true;
     document.body.classList.remove('gl-stack');
     const lay = document.getElementById('gl-layout');
